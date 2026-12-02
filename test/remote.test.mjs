@@ -19,6 +19,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     -o) shift 2 ;;
     -T) shift ;;
+    -p) echo "$2" > "${remotes}/.last-port"; shift 2 ;;
     *) if [ -z "$host" ]; then host="$1"; else cmd="$1"; fi; shift ;;
   esac
 done
@@ -45,6 +46,19 @@ after(async () => {
 
 const remoteSettingsPath = (host) => join(remotes, host, '.claude', 'settings.json')
 const remoteEnv = async (host) => JSON.parse(await readFile(remoteSettingsPath(host), 'utf8')).env ?? {}
+
+test('ports are passed with -p, never inside the host name', async () => {
+  const { sshArgs, parseDestination } = await import('../lib/remote.mjs')
+  assert.deepEqual(parseDestination('alexa@srvdocker08:22022'), { dest: 'alexa@srvdocker08', port: 22022 })
+  assert.deepEqual(parseDestination('ssh://alexa@srvdocker08:22022'), { dest: 'alexa@srvdocker08', port: 22022 })
+  assert.deepEqual(parseDestination('ssh://srv'), { dest: 'srv', port: null })
+  assert.deepEqual(parseDestination('me@[fe80::1]:2200'), { dest: 'me@fe80::1', port: 2200 })
+  assert.deepEqual(parseDestination('my-alias'), { dest: 'my-alias', port: null })
+  assert.throws(() => parseDestination('host:99999'), /not a valid ssh destination/)
+  const args = sshArgs('alexa@srvdocker08:22022', 'true')
+  assert.deepEqual(args.slice(-4), ['-p', '22022', 'alexa@srvdocker08', 'true'])
+  assert.deepEqual(sshArgs('srv', 'true').slice(-2), ['srv', 'true'])
+})
 
 test('host names are validated', () => {
   assert.equal(normalizeHost(' alexa@srvdocker08 '), 'alexa@srvdocker08')
@@ -131,4 +145,12 @@ test('a broken remote settings.json is never overwritten', async () => {
   assert.equal(result.ok, false)
   assert.match(result.error, /not valid JSON/)
   assert.equal(await readFile(remoteSettingsPath('broken'), 'utf8'), '{ not json')
+})
+
+test('a host with a port syncs through -p', async () => {
+  const result = await store.addRemoteHost('porty@box:22022')
+  assert.equal(result.ok, true)
+  assert.equal((await readFile(join(remotes, '.last-port'), 'utf8')).trim(), '22022')
+  assert.ok((await store.readRemoteHosts()).some((entry) => entry.host === 'porty@box:22022'))
+  await store.removeRemoteHost('porty@box:22022')
 })

@@ -85,16 +85,16 @@ Choose **one** of the two options.
 2. Choose to install a plugin from **Git** and enter this URL **including the `#` part**:
 
    ```
-   https://github.com/alexabaev/orca-claude-accounts.git#v0.18.0
+   https://github.com/alexabaev/orca-claude-accounts.git#v0.18.1
    ```
 
-   The `#v0.18.0` pins the exact release; Orca requires a tag or commit after `#`.
+   The `#v0.18.1` pins the exact release; Orca requires a tag or commit after `#`.
 3. Enable **Claude Accounts** and approve its permission (it only shows notifications).
 
 ### Option B — developer path (easy updates)
 
 ```sh
-git clone --branch v0.18.0 https://github.com/alexabaev/orca-claude-accounts.git
+git clone --branch v0.18.1 https://github.com/alexabaev/orca-claude-accounts.git
 cd orca-claude-accounts
 npm link        # optional: adds the `claude-accounts` command (Node.js 18+)
 ```
@@ -320,8 +320,8 @@ on the server keep whatever account is logged in there with `/login`.
 Add each SSH host once; from then on every switch, token update, proxy change and *Use
 default login* is also written into that host's `~/.claude/settings.json`:
 
-- **Manage accounts → Remote hosts**: add `user@host` or an alias from `~/.ssh/config` on
-  this computer, choose *Send proxy*, see each host's last sync, sync or remove it.
+- **Manage accounts → Remote hosts**: add `user@host`, `user@host:port`
+  (`ssh://user@host:port` works too) or an alias from `~/.ssh/config` on this computer, choose *Send proxy*, see each host's last sync, sync or remove it.
 - CLI:
 
   ```sh
