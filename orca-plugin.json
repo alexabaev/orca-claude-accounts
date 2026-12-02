@@ -3,15 +3,14 @@
   "manifestVersion": 2,
   "execution": "trusted-worker",
   "id": "claude-accounts",
-  "publisher": "baroned",
   "name": "Claude Accounts",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Add, label, update, remove and switch Claude Code accounts (one-year `claude setup-token` tokens kept in your system secret store), with token checks and per-account usage. The sidebar panel works on desktop, Orca mobile and the browser client.",
   "author": {
     "name": "Nguyễn Duy Khương",
     "url": "https://github.com/baroned1707"
   },
-  "repository": "https://github.com/baroned1707/orca-claude-accounts",
+  "repository": "https://github.com/alexabaev/orca-claude-accounts",
   "engines": {
     "orca": ">=1.4.248"
   },

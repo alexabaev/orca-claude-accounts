@@ -1,6 +1,6 @@
 {
   "name": "orca-claude-accounts",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "description": "Orca plugin + CLI to switch Claude Code between setup-token accounts",
   "type": "module",
@@ -16,6 +16,6 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/baroned1707/orca-claude-accounts.git"
+    "url": "git+https://github.com/alexabaev/orca-claude-accounts.git"
   }
 }

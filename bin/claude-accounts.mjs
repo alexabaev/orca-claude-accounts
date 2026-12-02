@@ -3,7 +3,9 @@
 import { createInterface } from 'node:readline'
 import { openUrl } from '../lib/open-in-orca.mjs'
 import { BACKEND_LABELS } from '../lib/secrets.mjs'
+import { runClaude } from '../lib/run.mjs'
 import { ensureManagerServer } from '../lib/server-process.mjs'
+import { DEFAULTS } from '../lib/settings.mjs'
 import {
   accountRow,
   addAccount,
@@ -12,11 +14,15 @@ import {
   refreshUsage,
   removeAccount,
   renameAccount,
+  readSettings,
+  settingsPath,
   status,
+  tokenFor,
   updateToken,
   useAccount,
   useNext,
-  useNone
+  useNone,
+  writeSetting
 } from '../lib/store.mjs'
 
 const USAGE = `claude-accounts — switch Claude Code between setup-token accounts
@@ -32,6 +38,11 @@ const USAGE = `claude-accounts — switch Claude Code between setup-token accoun
   claude-accounts label <slot|label> <new label>
   claude-accounts rm <slot|label>    delete an account and its stored token
   claude-accounts off                remove the token; Claude Code falls back to /login
+  claude-accounts run <slot|label> [-- claude args]
+                                     start claude on that account in this terminal only;
+                                     other sessions keep the account in use
+  claude-accounts config [key [value|default]]
+                                     show or change settings (usagePollMinutes, probeModel)
 
 Token input: hidden prompt, or pipe it: pbpaste | claude-accounts add "Work"`
 
@@ -146,6 +157,37 @@ async function main([command, arg, ...rest]) {
     case 'remove': {
       const account = await removeAccount(need([arg, ...rest].join(' '), 'claude-accounts rm <slot|label>'))
       console.log(`Removed "${account.label}".`)
+      return
+    }
+    case 'run': {
+      const all = [arg, ...rest].filter((part) => part !== undefined)
+      const split = all.indexOf('--')
+      const ref = (split === -1 ? all : all.slice(0, split)).join(' ').trim()
+      const claudeArgs = split === -1 ? [] : all.slice(split + 1)
+      need(ref, 'claude-accounts run <slot|label> [-- claude args]')
+      const { account, token } = await tokenFor(ref)
+      console.error(`claude-accounts: starting Claude Code as "${account.label}" (this terminal only)`)
+      process.exitCode = await runClaude(token, claudeArgs)
+      return
+    }
+    case 'config': {
+      if (!arg) {
+        const current = await readSettings()
+        for (const [key, value] of Object.entries(current)) {
+          const note = value === DEFAULTS[key] ? '  (default)' : ''
+          console.log(`${key.padEnd(18)} ${value}${note}`)
+        }
+        console.log(`\nfile: ${settingsPath()}`)
+        return
+      }
+      if (rest.length === 0) {
+        const current = await readSettings()
+        if (!(arg in current)) throw new Error(`unknown setting "${arg}"`)
+        console.log(current[arg])
+        return
+      }
+      const next = await writeSetting(arg, rest.join(' '))
+      console.log(`${arg} = ${next[arg]}`)
       return
     }
     case 'help':

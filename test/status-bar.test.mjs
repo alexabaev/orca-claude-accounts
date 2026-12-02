@@ -31,3 +31,51 @@ test('a long label is shortened', () => {
   assert.ok(item.text.length <= 'Claude: '.length + 24)
   assert.ok(item.text.endsWith('…'))
 })
+
+const NOW = Date.parse('2026-12-02T12:00:00Z')
+const usage = (five, seven, extra = {}) => ({
+  at: '2026-12-02T11:55:00Z',
+  fiveHour: five === null ? null : { percent: five, resetsAt: '2026-12-02T14:30:00Z' },
+  sevenDay: seven === null ? null : { percent: seven, resetsAt: '2026-12-05T12:00:00Z' },
+  status: 'allowed',
+  ...extra
+})
+
+test('usage of the active account joins the label', () => {
+  const item = statusBarFor({ drift: false, accounts: [account({ usage: usage(34, 12) })] }, NOW)
+  assert.equal(item.text, 'Claude: Work · 5h 34%')
+  assert.equal(item.tone, 'neutral')
+  assert.match(item.tooltip, /5h 34% \(resets in 2h 30m\) · 7d 12% \(resets in 3d\) — checked 5m ago/)
+})
+
+test('the 7-day window shows once it is the tight one', () => {
+  const item = statusBarFor({ drift: false, accounts: [account({ usage: usage(20, 85) })] }, NOW)
+  assert.equal(item.text, 'Claude: Work · 5h 20% · 7d 85%')
+  assert.equal(item.tone, 'warning')
+})
+
+test('80 % warns and a reached limit is danger', () => {
+  assert.equal(statusBarFor({ drift: false, accounts: [account({ usage: usage(80, 10) })] }, NOW).tone, 'warning')
+  const limited = statusBarFor(
+    { drift: false, accounts: [account({ usage: usage(100, 40, { status: 'rejected' }) })] },
+    NOW
+  )
+  assert.equal(limited.tone, 'danger')
+  assert.ok(limited.text.endsWith('⛔'))
+})
+
+test('usage never hides a worse token state', () => {
+  const item = statusBarFor(
+    { drift: false, accounts: [account({ expiry: 'expired', daysLeft: -1, usage: usage(10, 10) })] },
+    NOW
+  )
+  assert.equal(item.tone, 'danger')
+})
+
+test('only usage of the active account counts', () => {
+  const item = statusBarFor(
+    { drift: false, accounts: [account({ active: false, usage: usage(99, 99) }), account({ label: 'Home' })] },
+    NOW
+  )
+  assert.equal(item.text, 'Claude: Home')
+})

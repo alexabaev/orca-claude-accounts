@@ -16,8 +16,12 @@ import { createTokenChangeGate } from './lib/token-change-gate.mjs'
 import { createWriteQueue } from './lib/write-queue.mjs'
 
 const SLOT_COUNT = 5
+// How often the worker asks whether usage is due; the real cadence is the
+// usagePollMinutes setting (config.json), measured from the oldest reading.
+const POLL_TICK_MS = 60_000
 
 let watchers = []
+let pollTimer = null
 
 export default function activate(orca) {
   const notify = (title, body) =>
@@ -104,6 +108,32 @@ export default function activate(orca) {
     })
   ]
 
+  // Background usage: keeps the status bar and panel current while Orca runs,
+  // not only while the manager page is open. A reading the page (or the CLI) took
+  // recently counts, so the two never double the requests.
+  let polling = false
+  const pollUsage = async () => {
+    if (polling) return
+    polling = true
+    try {
+      const { usagePollMinutes } = await store.readSettings()
+      if (!usagePollMinutes) return
+      const meta = await store.loadMetadata()
+      if (!meta.accounts.length) return
+      if (Date.now() - store.oldestUsageAt(meta) < usagePollMinutes * 60_000) return
+      await store.refreshUsage()
+      await publisher.refresh()
+    } catch (error) {
+      orca.log(`usage poll failed: ${error?.message ?? error}`)
+    } finally {
+      polling = false
+    }
+  }
+  if (pollTimer) clearInterval(pollTimer)
+  pollTimer = setInterval(() => void pollUsage(), POLL_TICK_MS)
+  pollTimer.unref?.()
+  void pollUsage()
+
   orca.commands.register(
     'manage',
     run('manage', async () => {
@@ -164,6 +194,8 @@ export default function activate(orca) {
 }
 
 export function deactivate() {
+  if (pollTimer) clearInterval(pollTimer)
+  pollTimer = null
   for (const watcher of watchers) watcher.close()
   watchers = []
 }

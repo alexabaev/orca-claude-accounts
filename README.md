@@ -1,5 +1,10 @@
 # Claude Accounts — Orca plugin
 
+> Fork of [baroned1707/orca-claude-accounts](https://github.com/baroned1707/orca-claude-accounts)
+> with usage in the status bar, background usage polling, a configurable probe model
+> and `claude-accounts run` for parallel accounts. See [Fork changes](#fork-changes).
+> Uninstall the original plugin before installing this one: both use the id `claude-accounts`.
+
 Switch [Claude Code](https://code.claude.com) between several Claude accounts from
 inside [Orca](https://github.com/stablyai/orca) — work, personal, team seats — without
 logging in and out. Each account uses a one-year token from `claude setup-token`.
@@ -7,7 +12,10 @@ logging in and out. Each account uses a one-year token from `claude setup-token`
 ![Manage accounts page](docs/images/manage-dark.png)
 
 - **Switch in one keystroke**; running Claude Code sessions follow the switch.
-- **Usage per account**: 5-hour and 7-day usage with reset times, shown by default.
+- **Usage per account**: 5-hour and 7-day usage with reset times, shown by default,
+  plus the active account's usage in Orca's status bar, kept current in the background.
+- **Parallel accounts**: `claude-accounts run 2` starts one session on another account
+  while every other session stays on the account in use.
 - **Token check** with Anthropic before saving (uses no quota).
 - **Secure storage**: macOS Keychain, Windows DPAPI, Linux keyring.
 - Looks like Orca: the page uses the design tokens of your installed Orca and follows your theme.
@@ -76,16 +84,16 @@ Choose **one** of the two options.
 2. Choose to install a plugin from **Git** and enter this URL **including the `#` part**:
 
    ```
-   https://github.com/baroned1707/orca-claude-accounts.git#v0.13.0
+   https://github.com/alexabaev/orca-claude-accounts.git#v0.14.0
    ```
 
-   The `#v0.13.0` pins the exact release; Orca requires a tag or commit after `#`.
+   The `#v0.14.0` pins the exact release; Orca requires a tag or commit after `#`.
 3. Enable **Claude Accounts** and approve its permission (it only shows notifications).
 
 ### Option B — developer path (easy updates)
 
 ```sh
-git clone --branch v0.13.0 https://github.com/baroned1707/orca-claude-accounts.git
+git clone --branch v0.14.0 https://github.com/alexabaev/orca-claude-accounts.git
 cd orca-claude-accounts
 npm link        # optional: adds the `claude-accounts` command (Node.js 18+)
 ```
@@ -298,3 +306,48 @@ because Orca starts plugins without `XDG_CONFIG_HOME`/`APPDATA`.
 ## License
 
 [MIT](LICENSE)
+
+## Fork changes
+
+Changes in this fork since upstream v0.13.0:
+
+- **Usage in the status bar.** The item reads `Claude: <label> · 5h 34%`; the 7-day
+  window joins it once it is the tighter one. It turns amber from 80 % and red with ⛔
+  when a limit is reached. The tooltip shows both windows, reset times and how old the
+  reading is.
+- **Background usage polling.** While Orca runs, the worker re-reads usage for every
+  account every 10 minutes (one 1-token request per account), so the status bar and the
+  sidebar panel stay current with the manager page closed. A reading the page or the CLI
+  took recently counts, so requests are not doubled. Change or turn it off:
+
+  ```sh
+  claude-accounts config usagePollMinutes 15   # minimum 5
+  claude-accounts config usagePollMinutes 0    # off
+  ```
+
+- **Configurable probe model.** Usage is read with a 1-token request; its model is a
+  setting now, and a retired or unknown model falls back to `claude-haiku-4-5`:
+
+  ```sh
+  claude-accounts config probeModel claude-haiku-4-5
+  claude-accounts config probeModel default
+  ```
+
+  Settings live in `config.json` in the plugin's data folder;
+  `CLAUDE_ACCOUNTS_POLL_MINUTES` and `CLAUDE_ACCOUNTS_PROBE_MODEL` override it.
+- **`claude-accounts run <slot|label> [-- claude args]`** starts Claude Code on that
+  account in the current terminal only; other sessions keep the account in use, so two
+  accounts can work side by side in different worktrees:
+
+  ```sh
+  alias cc1='claude-accounts run 1 --'
+  alias cc2='claude-accounts run 2 --'
+  cc2 --continue
+  ```
+
+  The token reaches that one session through `claude --settings`, which Claude Code
+  ranks above `~/.claude/settings.json`. The override file (mode 600, token only) is
+  removed when the session ends, or by the next `run` after a crash.
+- Usage readings are merged into the account list by id, so a slow request never undoes
+  an account added, renamed or removed meanwhile.
+- `publisher` removed from the manifest; Orca takes it from the repository owner.
