@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict'
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, test } from 'node:test'
+import { normalizeHost, parseRemoteHosts } from '../lib/remote.mjs'
+
+// A fake `ssh`: runs the remote command with HOME=<remote root>/<host>, prints a
+// login banner first, and refuses hosts named down*. Written at test time, so
+// the repository ships no executables.
+const root = await mkdtemp(join(tmpdir(), 'claude-accounts-remote-'))
+const remotes = join(root, 'remotes')
+const fakeSsh = join(root, 'ssh')
+await writeFile(
+  fakeSsh,
+  `#!/bin/sh
+host=""; cmd=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) shift 2 ;;
+    -T) shift ;;
+    *) if [ -z "$host" ]; then host="$1"; else cmd="$1"; fi; shift ;;
+  esac
+done
+case "$host" in down*) echo "ssh: connect to host $host port 22: Connection refused" >&2; exit 255 ;; esac
+mkdir -p "${remotes}/$host"
+echo "Welcome to $host"
+HOME="${remotes}/$host" exec sh -c "$cmd"
+`
+)
+await chmod(fakeSsh, 0o755)
+
+process.env.CLAUDE_ACCOUNTS_ROOT = join(root, 'local')
+process.env.CLAUDE_ACCOUNTS_SKIP_CHECK = '1'
+process.env.CLAUDE_ACCOUNTS_SECRET_BACKEND = 'file'
+process.env.CLAUDE_ACCOUNTS_SSH = fakeSsh
+const store = await import('../lib/store.mjs')
+
+after(async () => {
+  for (const key of ['CLAUDE_ACCOUNTS_ROOT', 'CLAUDE_ACCOUNTS_SKIP_CHECK', 'CLAUDE_ACCOUNTS_SECRET_BACKEND', 'CLAUDE_ACCOUNTS_SSH']) {
+    delete process.env[key]
+  }
+  await rm(root, { recursive: true, force: true })
+})
+
+const remoteSettingsPath = (host) => join(remotes, host, '.claude', 'settings.json')
+const remoteEnv = async (host) => JSON.parse(await readFile(remoteSettingsPath(host), 'utf8')).env ?? {}
+
+test('host names are validated', () => {
+  assert.equal(normalizeHost(' alexa@srvdocker08 '), 'alexa@srvdocker08')
+  assert.equal(normalizeHost('my-alias'), 'my-alias')
+  assert.throws(() => normalizeHost('-oProxyCommand=x'), /not a valid ssh destination/)
+  assert.throws(() => normalizeHost('a b'), /not a valid ssh destination/)
+  assert.deepEqual(parseRemoteHosts(['a', { host: 'b', proxy: false }, 'a', { host: '-x' }]), [
+    { host: 'a', proxy: true },
+    { host: 'b', proxy: false }
+  ])
+})
+
+test('switching reaches remote hosts, keeping their own settings', async () => {
+  await mkdir(join(remotes, 'srv', '.claude'), { recursive: true })
+  await writeFile(remoteSettingsPath('srv'), JSON.stringify({ model: 'opus', env: { HTTPS_PROXY: 'http://srv-own:1', KEEP: 'x' } }))
+  await store.addAccount('pro kz', 'sk-ant-oat01-aaaa')
+  await store.addAccount('home', 'sk-ant-oat01-bbbb')
+
+  const added = await store.addRemoteHost('srv')
+  assert.equal(added.ok, true)
+  await store.addRemoteHost('fresh', { proxy: false })
+
+  await store.useAccount('1')
+  let env = await remoteEnv('srv')
+  assert.equal(env.CLAUDE_CODE_OAUTH_TOKEN, 'sk-ant-oat01-aaaa')
+  assert.equal(env.KEEP, 'x')
+  assert.equal(env.HTTPS_PROXY, 'http://srv-own:1', 'no plugin proxy yet')
+  assert.equal(JSON.parse(await readFile(remoteSettingsPath('srv'), 'utf8')).model, 'opus')
+  assert.equal((await stat(remoteSettingsPath('srv'))).mode & 0o777, 0o600)
+  assert.equal((await remoteEnv('fresh')).CLAUDE_CODE_OAUTH_TOKEN, 'sk-ant-oat01-aaaa', 'a host without settings.json gets one')
+
+  await store.setProxy('global', { https: 'http://bob@proxy.corp:3128', passwords: { https: 'pw' } })
+  env = await remoteEnv('srv')
+  assert.equal(env.HTTPS_PROXY, 'http://bob:pw@proxy.corp:3128')
+  assert.equal((await remoteEnv('fresh')).HTTPS_PROXY, undefined, 'proxy off for this host')
+
+  await store.useAccount('2')
+  assert.equal((await remoteEnv('srv')).CLAUDE_CODE_OAUTH_TOKEN, 'sk-ant-oat01-bbbb')
+  assert.equal((await store.readRemoteStatus()).srv.account, 'home', 'status names the account just switched to')
+
+  await store.setProxyMode('global', 'off')
+  assert.equal((await remoteEnv('srv')).HTTPS_PROXY, 'http://srv-own:1', "the host's own proxy comes back")
+
+  await store.useNone()
+  env = await remoteEnv('srv')
+  assert.equal(env.CLAUDE_CODE_OAUTH_TOKEN, undefined)
+  assert.equal(env.KEEP, 'x')
+
+  const status = await store.readRemoteStatus()
+  assert.equal(status.srv.ok, true)
+  assert.equal(status.srv.account, null)
+})
+
+test('an unreachable host does not block the switch and reports why', async () => {
+  await store.addRemoteHost('down-box').then((result) => {
+    assert.equal(result.ok, false)
+    assert.match(result.error, /Connection refused/)
+  })
+  const account = await store.useAccount('1')
+  assert.equal(account.label, 'pro kz')
+  const status = await store.readRemoteStatus()
+  assert.equal(status['down-box'].ok, false)
+  assert.equal(status.srv.ok, true)
+  assert.equal((await remoteEnv('srv')).CLAUDE_CODE_OAUTH_TOKEN, 'sk-ant-oat01-aaaa')
+})
+
+test('removing a host takes the token back out of it', async () => {
+  const result = await store.removeRemoteHost('srv')
+  assert.equal(result.cleaned, true)
+  const env = await remoteEnv('srv')
+  assert.equal(env.CLAUDE_CODE_OAUTH_TOKEN, undefined)
+  assert.equal(env.HTTPS_PROXY, 'http://srv-own:1')
+  assert.ok(!(await store.readRemoteHosts()).some((entry) => entry.host === 'srv'))
+  assert.equal((await store.readRemoteStatus()).srv, undefined)
+  // A host that cannot be reached is still removed from the list.
+  const down = await store.removeRemoteHost('down-box')
+  assert.match(String(down.cleaned), /Connection refused/)
+})
+
+test('a broken remote settings.json is never overwritten', async () => {
+  await mkdir(join(remotes, 'broken', '.claude'), { recursive: true })
+  await writeFile(remoteSettingsPath('broken'), '{ not json')
+  const result = await store.addRemoteHost('broken')
+  assert.equal(result.ok, false)
+  assert.match(result.error, /not valid JSON/)
+  assert.equal(await readFile(remoteSettingsPath('broken'), 'utf8'), '{ not json')
+})

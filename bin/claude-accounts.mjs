@@ -12,6 +12,11 @@ import {
   addAccount,
   sameOrgNote,
   checkAccounts,
+  addRemoteHost,
+  readRemoteHosts,
+  readRemoteStatus,
+  removeRemoteHost,
+  syncRemoteHosts,
   proxyOverview,
   setProxy,
   setProxyMode,
@@ -57,6 +62,15 @@ const USAGE = `claude-accounts — switch Claude Code between setup-token accoun
                                      the account uses the global proxy again
   claude-accounts proxy test [slot|label]
                                      check tokens through their proxies (uses no quota)
+  claude-accounts remote             list SSH hosts the account is copied to, with status
+  claude-accounts remote add <host> [--no-proxy]
+                                     copy the account (and proxy) into ~/.claude/settings.json
+                                     on <host> (user@host or an ~/.ssh/config alias) at every switch
+  claude-accounts remote proxy <host> on|off
+                                     send the proxy to that host or not
+  claude-accounts remote rm <host> [--keep]
+                                     stop; without --keep, take the token back out of the host
+  claude-accounts remote sync [host] send the current account again
   claude-accounts config [key [value|default]]
                                      show or change settings (usagePollMinutes, probeModel)
 
@@ -272,6 +286,59 @@ async function main([command, arg, ...rest]) {
         return
       }
       throw new Error(`unknown proxy action "${action}" (show, set, off, inherit, test)`)
+    }
+    case 'remote': {
+      const words = [arg, ...rest].filter((part) => part !== undefined)
+      const [action = 'list', host, value] = words.filter((part) => !part.startsWith('--'))
+      const flags = new Set(words.filter((part) => part.startsWith('--')))
+      const line = (result) =>
+        result.ok
+          ? `✓ ${result.host}: ${result.account ? `"${result.account}"` : 'default login (no token)'}${result.proxy ? ' + proxy' : ''}`
+          : `✕ ${result.host}: ${result.error}`
+      if (action === 'list' || action === 'ls') {
+        const hosts = await readRemoteHosts()
+        if (!hosts.length) {
+          console.log('No remote hosts. Add one with: claude-accounts remote add <user@host or ssh alias>')
+          return
+        }
+        const status = await readRemoteStatus()
+        for (const entry of hosts) {
+          const last = status[entry.host]
+          const when = last ? ` (${new Date(last.at).toLocaleString()})` : ''
+          const state = !last ? '· not synced yet' : last.ok ? `✓ ${last.account ? `"${last.account}"` : 'default login'}` : `✕ ${last.error}`
+          console.log(`${entry.host.padEnd(24)} proxy ${entry.proxy ? 'on ' : 'off'}  ${state}${when}`)
+        }
+        return
+      }
+      if (action === 'add') {
+        need(host, 'claude-accounts remote add <host> [--no-proxy]')
+        console.log(line(await addRemoteHost(host, { proxy: !flags.has('--no-proxy') })))
+        return
+      }
+      if (action === 'proxy') {
+        need(host && (value === 'on' || value === 'off'), 'claude-accounts remote proxy <host> on|off')
+        console.log(line(await addRemoteHost(host, { proxy: value === 'on' })))
+        return
+      }
+      if (action === 'rm' || action === 'remove') {
+        need(host, 'claude-accounts remote rm <host> [--keep]')
+        const result = await removeRemoteHost(host, { cleanup: !flags.has('--keep') })
+        console.log(
+          result.cleaned === true
+            ? `Removed ${host}; its token and proxy were taken out of its settings.json.`
+            : result.cleaned === null
+              ? `Removed ${host}; its settings.json was left as it is.`
+              : `Removed ${host}, but could not clean it up: ${result.cleaned}`
+        )
+        return
+      }
+      if (action === 'sync') {
+        const results = await syncRemoteHosts(host ?? null)
+        if (!results.length) console.log('No remote hosts.')
+        for (const result of results) console.log(line(result))
+        return
+      }
+      throw new Error(`unknown remote action "${action}" (list, add, proxy, rm, sync)`)
     }
     case 'config': {
       if (!arg) {

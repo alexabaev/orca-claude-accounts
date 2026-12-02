@@ -129,10 +129,39 @@ export default function activate(orca) {
       polling = false
     }
   }
+  // Remote hosts (SSH workspaces): bring them in line when the worker starts, then
+  // retry the ones whose last sync failed (host asleep, VPN down) every 5 minutes.
+  const REMOTE_RETRY_MS = 5 * 60_000
+  let syncingRemotes = false
+  const syncRemotes = async (failedOnly) => {
+    if (syncingRemotes) return
+    syncingRemotes = true
+    try {
+      const hosts = await store.readRemoteHosts()
+      if (!hosts.length) return
+      const status = await store.readRemoteStatus()
+      const due = hosts.filter((entry) => {
+        if (!failedOnly) return true
+        const last = status[entry.host]
+        return last && !last.ok && Date.now() - Date.parse(last.at) >= REMOTE_RETRY_MS
+      })
+      for (const entry of due) await store.syncRemoteHosts(entry.host)
+      if (due.length) await publisher.refresh()
+    } catch (error) {
+      orca.log(`remote sync failed: ${error?.message ?? error}`)
+    } finally {
+      syncingRemotes = false
+    }
+  }
+
   if (pollTimer) clearInterval(pollTimer)
-  pollTimer = setInterval(() => void pollUsage(), POLL_TICK_MS)
+  pollTimer = setInterval(() => {
+    void pollUsage()
+    void syncRemotes(true)
+  }, POLL_TICK_MS)
   pollTimer.unref?.()
   void pollUsage()
+  void syncRemotes(false)
 
   orca.commands.register(
     'manage',

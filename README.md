@@ -2,7 +2,8 @@
 
 > Fork of [baroned1707/orca-claude-accounts](https://github.com/baroned1707/orca-claude-accounts)
 > with usage in the status bar, background usage polling, a configurable probe model,
-> `claude-accounts run` for parallel accounts and HTTP/HTTPS proxies (global and per account). See [Fork changes](#fork-changes).
+> `claude-accounts run` for parallel accounts, HTTP/HTTPS proxies (global and per account)
+> and **remote hosts**: switching also reaches Claude Code in Orca's SSH workspaces. See [Fork changes](#fork-changes).
 > Uninstall the original plugin before installing this one: both use the id `claude-accounts`.
 
 Switch [Claude Code](https://code.claude.com) between several Claude accounts from
@@ -84,16 +85,16 @@ Choose **one** of the two options.
 2. Choose to install a plugin from **Git** and enter this URL **including the `#` part**:
 
    ```
-   https://github.com/alexabaev/orca-claude-accounts.git#v0.17.0
+   https://github.com/alexabaev/orca-claude-accounts.git#v0.18.0
    ```
 
-   The `#v0.17.0` pins the exact release; Orca requires a tag or commit after `#`.
+   The `#v0.18.0` pins the exact release; Orca requires a tag or commit after `#`.
 3. Enable **Claude Accounts** and approve its permission (it only shows notifications).
 
 ### Option B — developer path (easy updates)
 
 ```sh
-git clone --branch v0.17.0 https://github.com/alexabaev/orca-claude-accounts.git
+git clone --branch v0.18.0 https://github.com/alexabaev/orca-claude-accounts.git
 cd orca-claude-accounts
 npm link        # optional: adds the `claude-accounts` command (Node.js 18+)
 ```
@@ -308,6 +309,48 @@ because Orca starts plugins without `XDG_CONFIG_HOME`/`APPDATA`.
 [MIT](LICENSE)
 
 ## Fork changes
+
+### Remote hosts — SSH workspaces (v0.18.0)
+
+When a worktree runs on an SSH host (*Create worktree → Run on → your host*), Claude Code
+runs **on that host** and reads **its** `~/.claude/settings.json`, while this plugin runs
+on your computer. Without remote hosts a switch only changes the local file, so sessions
+on the server keep whatever account is logged in there with `/login`.
+
+Add each SSH host once; from then on every switch, token update, proxy change and *Use
+default login* is also written into that host's `~/.claude/settings.json`:
+
+- **Manage accounts → Remote hosts**: add `user@host` or an alias from `~/.ssh/config` on
+  this computer, choose *Send proxy*, see each host's last sync, sync or remove it.
+- CLI:
+
+  ```sh
+  claude-accounts remote add alexa@srvdocker08     # or an ssh alias
+  claude-accounts remote add gpu-box --no-proxy    # the proxy is not reachable from there
+  claude-accounts remote proxy gpu-box on
+  claude-accounts remote                           # hosts and last sync result
+  claude-accounts remote sync                      # send the current account again
+  claude-accounts remote rm gpu-box                # also takes the token back out of it
+  ```
+
+How it works and what it needs:
+
+- Your own `ssh` client on this computer, in batch mode: the host must accept your key or
+  ssh-agent without a password prompt. Check with
+  `ssh -o BatchMode=yes <host> true`. A POSIX shell on the host is all it needs there.
+- The token goes over ssh's stdin, never on a command line. The remote file is read,
+  merged here and written back atomically with mode 600; everything else in it is kept,
+  and the host's own proxy variables are saved and restored like the local ones.
+- **Send proxy** (on by default) copies the account's proxy too. Turn it off when the proxy
+  is only reachable from your computer (a local proxy, a VPN client): the host would lose
+  its connection to Anthropic.
+- A host that cannot be reached does not block the switch. The status bar shows
+  `⚠ <host>` and the plugin retries every 5 minutes while Orca runs; it also re-syncs all
+  hosts when Orca starts.
+- The token on the host takes priority over its `/login` session. Removing the host (or
+  *Use default login*) takes it out again, and that host's `/login` account is back.
+- Running Claude Code sessions on the host follow a token change from their next request,
+  as locally; a proxy change needs a session restart.
 
 Changes in this fork since upstream v0.13.0:
 

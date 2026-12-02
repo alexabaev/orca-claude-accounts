@@ -91,6 +91,48 @@
       .proxy-card .muted {
         color: var(--muted-foreground);
       }
+      .remote-list {
+        display: grid;
+        gap: 8px;
+        margin: 0 0 12px;
+      }
+      .remote-row {
+        display: grid;
+        grid-template-columns: 1fr auto auto auto;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 10px;
+        border: 1px solid var(--border);
+        border-radius: calc(var(--radius) - 2px);
+      }
+      .remote-row .host {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .remote-row .state {
+        grid-column: 1 / -1;
+        font-size: 12px;
+        color: var(--muted-foreground);
+      }
+      .remote-row .state.bad {
+        color: var(--destructive);
+      }
+      .remote-row label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .remote-add {
+        display: grid;
+        grid-template-columns: 1fr auto auto;
+        gap: 8px;
+        align-items: center;
+      }
       .modes {
         display: grid;
         gap: 6px;
@@ -627,6 +669,12 @@
         <button id="proxy-edit">Set up proxy</button>
       </div>
 
+      <div class="current proxy-card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="8" rx="2" /><rect x="2" y="13" width="20" height="8" rx="2" /><path d="M6 7h.01M6 17h.01" /></svg>
+        <div class="grow" id="remote-summary">Remote hosts: …</div>
+        <button id="remote-edit">Remote hosts</button>
+      </div>
+
       <div class="list" id="list"></div>
 
       <div class="footer">
@@ -709,6 +757,33 @@
           <span class="spacer"></span>
           <button type="button" id="p-cancel">Cancel</button>
           <button type="submit" class="primary" id="p-ok">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="rdialog">
+      <form method="dialog" id="rform">
+        <h2>Remote hosts (SSH workspaces)</h2>
+        <p>
+          Orca runs Claude Code on these machines, so every switch is also written into their
+          <code>~/.claude/settings.json</code> over <code>ssh</code> from this computer (key or agent login, no
+          password prompts).
+        </p>
+        <div class="remote-list" id="r-list"></div>
+        <div class="field">
+          <label for="r-host">Add a host</label>
+          <div class="remote-add">
+            <input id="r-host" type="text" placeholder="user@host or ssh alias" autocomplete="off" spellcheck="false" />
+            <label class="check"><input id="r-proxy" type="checkbox" checked /> Send proxy</label>
+            <button type="submit" class="primary" id="r-add">Add</button>
+          </div>
+          <span class="hint">Turn <em>Send proxy</em> off when the proxy is not reachable from that host (e.g. a proxy on this computer).</span>
+        </div>
+        <div class="error" id="r-error"></div>
+        <div class="buttons">
+          <button type="button" id="r-sync">Sync all now</button>
+          <span class="spacer"></span>
+          <button type="button" id="r-close">Close</button>
         </div>
       </form>
     </dialog>
@@ -914,6 +989,7 @@
         $('off').hidden = !active
         $('drift').className = 'alert' + (state.drift ? ' show' : '')
         renderProxySummary()
+        renderRemotes()
 
         var list = $('list')
         list.textContent = ''
@@ -1188,6 +1264,122 @@
         openProxyDialog(null)
       })
 
+      // ---------- remote hosts ----------
+      function ago(iso) {
+        var minutes = Math.round((Date.now() - Date.parse(iso)) / 60000)
+        if (!isFinite(minutes)) return ''
+        if (minutes < 1) return 'just now'
+        if (minutes < 60) return minutes + 'm ago'
+        if (minutes < 48 * 60) return Math.round(minutes / 60) + 'h ago'
+        return Math.round(minutes / 1440) + 'd ago'
+      }
+
+      function remoteState(entry) {
+        var s = entry.status
+        if (!s) return { text: 'Not synced yet', bad: false }
+        if (!s.ok) return { text: 'Not synced: ' + s.error + ' (' + ago(s.at) + ')', bad: true }
+        return {
+          text: 'Synced ' + ago(s.at) + ': ' + (s.account ? '"' + s.account + '"' : 'default login (no token)') + (s.proxy ? ' + proxy' : ''),
+          bad: false
+        }
+      }
+
+      function renderRemotes() {
+        var remotes = state.remotes || []
+        var box = $('remote-summary')
+        box.textContent = ''
+        if (!remotes.length) {
+          box.appendChild(el('span', 'muted', 'Remote hosts: none — add the SSH hosts where Orca runs Claude Code.'))
+        } else {
+          box.appendChild(document.createTextNode('Remote hosts: '))
+          remotes.forEach(function (entry, index) {
+            if (index) box.appendChild(document.createTextNode(' · '))
+            var ok = entry.status && entry.status.ok
+            var mark = !entry.status ? '·' : ok ? '✓' : '✕'
+            var item = el('strong', '', mark + ' ' + entry.host)
+            item.title = remoteState(entry).text
+            if (entry.status && !ok) item.style.color = 'var(--destructive)'
+            box.appendChild(item)
+          })
+        }
+        if ($('rdialog').open) renderRemoteList()
+      }
+
+      function renderRemoteList() {
+        var list = $('r-list')
+        list.textContent = ''
+        var remotes = state.remotes || []
+        if (!remotes.length) list.appendChild(el('div', 'hint', 'No hosts yet.'))
+        remotes.forEach(function (entry) {
+          var row = el('div', 'remote-row')
+          var host = el('span', 'host', entry.host)
+          host.title = entry.host
+          row.appendChild(host)
+          var proxyLabel = el('label', '')
+          var proxyBox = el('input')
+          proxyBox.type = 'checkbox'
+          proxyBox.checked = entry.proxy
+          proxyBox.addEventListener('change', function () {
+            remoteAct({ op: 'proxy', host: entry.host, proxy: proxyBox.checked })
+          })
+          proxyLabel.appendChild(proxyBox)
+          proxyLabel.appendChild(document.createTextNode('Send proxy'))
+          row.appendChild(proxyLabel)
+          var sync = el('button', '', 'Sync')
+          sync.type = 'button'
+          sync.addEventListener('click', function () {
+            remoteAct({ op: 'sync', host: entry.host })
+          })
+          row.appendChild(sync)
+          row.appendChild(
+            iconButton('trash', 'Remove (takes the token back out of ' + entry.host + ')', function (event) {
+              event.preventDefault()
+              remoteAct({ op: 'remove', host: entry.host })
+            }, 'danger-hover')
+          )
+          var st = remoteState(entry)
+          row.appendChild(el('div', 'state' + (st.bad ? ' bad' : ''), st.text))
+          list.appendChild(row)
+        })
+      }
+
+      function remoteAct(body) {
+        $('r-error').textContent = ''
+        toast(body.op === 'remove' ? 'Removing…' : 'Connecting over ssh…')
+        return act('remote', body).catch(function (error) {
+          $('r-error').textContent = error.message
+        })
+      }
+
+      $('remote-edit').addEventListener('click', function () {
+        $('r-error').textContent = ''
+        $('r-host').value = ''
+        $('r-proxy').checked = true
+        renderRemoteList()
+        $('rdialog').showModal()
+        $('r-host').focus()
+      })
+      $('rform').addEventListener('submit', function (event) {
+        event.preventDefault()
+        var host = $('r-host').value.trim()
+        if (!host) {
+          $('r-error').textContent = 'Enter user@host or an ssh alias.'
+          return
+        }
+        $('r-add').disabled = true
+        remoteAct({ op: 'add', host: host, proxy: $('r-proxy').checked }).finally(function () {
+          $('r-add').disabled = false
+          $('r-host').value = ''
+          $('r-proxy').checked = true
+        })
+      })
+      $('r-sync').addEventListener('click', function () {
+        remoteAct({ op: 'sync' })
+      })
+      $('r-close').addEventListener('click', function () {
+        $('rdialog').close()
+      })
+
       function refresh() {
         return request('GET', 'state')
           .then(function (next) {
@@ -1318,7 +1510,7 @@
       setInterval(autoUsage, 60 * 1000)
       // Follow Orca theme changes and edits made from the CLI or palette commands.
       setInterval(function () {
-        if (!document.hidden && !$('dialog').open && !$('pdialog').open) refresh()
+        if (!document.hidden && !$('dialog').open && !$('pdialog').open && !$('rdialog').open) refresh()
       }, 3000)
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) refresh().then(autoUsage)

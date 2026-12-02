@@ -105,3 +105,13 @@ test('extra windows such as Fable join the bar', () => {
   assert.equal(item.text, 'Claude: Work · 5h 26% · 7d 12% · Fable 16%')
   assert.match(item.tooltip, /Fable 16% \(resets in 3d\)/)
 })
+
+test('a remote host that missed the switch is flagged', () => {
+  const item = statusBarFor(
+    { drift: false, remotes: [{ host: 'srv', ok: false }, { host: 'ok-box', ok: true }], accounts: [account()] },
+    NOW
+  )
+  assert.equal(item.text, 'Claude: Work · ⚠ srv')
+  assert.equal(item.tone, 'warning')
+  assert.match(item.tooltip, /not synced to srv/)
+})
