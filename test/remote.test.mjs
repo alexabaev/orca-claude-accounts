@@ -21,11 +21,12 @@ while [ $# -gt 0 ]; do
     -T) shift ;;
     -p) echo "$2" > "${remotes}/.last-port"; shift 2 ;;
     -v) verbose=1; shift ;;
+    -E) logfile="$2"; shift 2 ;;
     *) if [ -z "$host" ]; then host="$1"; else cmd="$1"; fi; shift ;;
   esac
 done
 case "$host" in down*) echo "ssh: connect to host $host port 22: Connection refused" >&2; exit 255 ;; esac
-case "$host" in mute*) [ -n "$verbose" ] && echo "debug1: Will attempt key: id_ed25519" >&2 && echo "Load key: no such file" >&2; exit 255 ;; esac
+case "$host" in mute*) if [ -n "$verbose" ]; then printf 'debug1: Will attempt key: id_ed25519\nLoad key: no such file\n' > "\${logfile:-/dev/stderr}"; fi; exit 255 ;; esac
 mkdir -p "${remotes}/$host"
 echo "Welcome to $host"
 HOME="${remotes}/$host" exec sh -c "$cmd"
