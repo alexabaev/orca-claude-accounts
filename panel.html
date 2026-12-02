@@ -550,6 +550,11 @@
           meta.push(expiryBadge(account))
           var pb = proxyBadge(account)
           if (pb) meta.push(pb)
+          if (!account.usage && account.usageError) {
+            var ub = badge('usage ?', 'warn')
+            ub.title = 'Usage check failed: ' + account.usageError.error
+            meta.push(ub)
+          }
           if (account.checkState === 'invalid') meta.push(badge('token rejected', 'bad'))
 
           var side = [

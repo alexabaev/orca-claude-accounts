@@ -1068,6 +1068,28 @@
         $('p-password').placeholder = saved ? '•••••• (saved)' : ''
       }
 
+      // "https://user:pass@host:port" pasted into an address: keep the scheme in the
+      // address and move the credentials into their own fields.
+      function liftCredentials(input) {
+        var text = input.value.trim()
+        if (text.indexOf('@') < 0) return
+        var withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : 'http://' + text
+        try {
+          var parsed = new URL(withScheme)
+          if (!parsed.username) return
+          $('p-user').value = decodeURIComponent(parsed.username)
+          if (parsed.password) $('p-password').value = decodeURIComponent(parsed.password)
+          var scheme = /^https:/i.test(withScheme) ? 'https://' : /^http:\/\//i.test(text) ? 'http://' : ''
+          input.value = scheme + parsed.host
+        } catch (error) {}
+      }
+      $('p-https').addEventListener('change', function () {
+        liftCredentials($('p-https'))
+      })
+      $('p-http').addEventListener('change', function () {
+        liftCredentials($('p-http'))
+      })
+
       $('p-same').addEventListener('change', function () {
         $('f-http').hidden = $('p-same').checked
         if (!$('p-same').checked) $('p-http').focus()
@@ -1139,6 +1161,8 @@
           $('p-error').textContent = 'Enter the proxy address.'
           return
         }
+        liftCredentials($('p-https'))
+        if (!$('p-same').checked) liftCredentials($('p-http'))
         sendProxy({
           target: target,
           mode: 'set',

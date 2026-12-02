@@ -84,3 +84,16 @@ test('only usage of the active account counts', () => {
   )
   assert.equal(item.text, 'Claude: Home')
 })
+
+test('a failed usage check shows up instead of silently vanishing', () => {
+  const item = statusBarFor(
+    {
+      drift: false,
+      accounts: [account({ usageError: { at: '2026-12-02T11:58:00Z', error: 'could not reach api.anthropic.com (proxy p:1: ECONNREFUSED)' } })]
+    },
+    NOW
+  )
+  assert.equal(item.text, 'Claude: Work · usage ?')
+  assert.equal(item.tone, 'warning')
+  assert.match(item.tooltip, /usage check failed \(2m ago\): could not reach api\.anthropic\.com \(proxy p:1/)
+})
