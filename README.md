@@ -1,8 +1,8 @@
 # Claude Accounts — Orca plugin
 
 > Fork of [baroned1707/orca-claude-accounts](https://github.com/baroned1707/orca-claude-accounts)
-> with usage in the status bar, background usage polling, a configurable probe model
-> and `claude-accounts run` for parallel accounts. See [Fork changes](#fork-changes).
+> with usage in the status bar, background usage polling, a configurable probe model,
+> `claude-accounts run` for parallel accounts and HTTP/HTTPS proxies (global and per account). See [Fork changes](#fork-changes).
 > Uninstall the original plugin before installing this one: both use the id `claude-accounts`.
 
 Switch [Claude Code](https://code.claude.com) between several Claude accounts from
@@ -84,16 +84,16 @@ Choose **one** of the two options.
 2. Choose to install a plugin from **Git** and enter this URL **including the `#` part**:
 
    ```
-   https://github.com/alexabaev/orca-claude-accounts.git#v0.14.0
+   https://github.com/alexabaev/orca-claude-accounts.git#v0.15.0
    ```
 
-   The `#v0.14.0` pins the exact release; Orca requires a tag or commit after `#`.
+   The `#v0.15.0` pins the exact release; Orca requires a tag or commit after `#`.
 3. Enable **Claude Accounts** and approve its permission (it only shows notifications).
 
 ### Option B — developer path (easy updates)
 
 ```sh
-git clone --branch v0.14.0 https://github.com/alexabaev/orca-claude-accounts.git
+git clone --branch v0.15.0 https://github.com/alexabaev/orca-claude-accounts.git
 cd orca-claude-accounts
 npm link        # optional: adds the `claude-accounts` command (Node.js 18+)
 ```
@@ -351,3 +351,44 @@ Changes in this fork since upstream v0.13.0:
 - Usage readings are merged into the account list by id, so a slow request never undoes
   an account added, renamed or removed meanwhile.
 - `publisher` removed from the manifest; Orca takes it from the repository owner.
+
+### Proxies (v0.15.0)
+
+An HTTP/HTTPS proxy with exceptions, set once for all accounts and overridden per
+account. It applies to Claude Code sessions (`HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`
+in `~/.claude/settings.json` → `env`, and in `claude-accounts run` sessions) and to the
+plugin's own token checks and usage readings.
+
+```sh
+# global proxy; the user name makes it ask for the password (stored in the keyring)
+claude-accounts proxy set http://bob@proxy.corp:3128 --no-proxy "localhost,127.0.0.1,.corp"
+
+# a separate http proxy, if http targets need another one
+claude-accounts proxy set http://proxy.corp:3128 --http http://legacy.corp:8080
+
+# one account through its own proxy / directly / back to the global one
+claude-accounts proxy set https://eu-proxy:8443 --for 2
+claude-accounts proxy off --for 1
+claude-accounts proxy inherit --for 1
+
+claude-accounts proxy            # what each account uses (passwords shown as ***)
+claude-accounts proxy test       # check every token through its proxy (no quota)
+claude-accounts proxy off        # remove the global proxy
+```
+
+- Proxy URLs are `http://` or `https://` (the scheme of the proxy itself), with an
+  optional `user@`. `host:port` alone means `http://host:port`. SOCKS is not supported.
+- Exceptions follow `NO_PROXY` rules: `*`, a host, `.domain` (or `domain`) for it and its
+  subdomains, an IP, or `host:port`, separated by commas or spaces.
+- Passwords go to the secret store (macOS Keychain, Windows DPAPI, Linux keyring, else a
+  mode-600 file), never to `config.json` or `accounts.json`. Claude Code only reads its
+  proxy from the environment, so the active account's proxy URL, password included, is
+  written into `~/.claude/settings.json` — the same file and protection as its token.
+- The default login (`claude-accounts off`) uses the global proxy too.
+- If `settings.json` already had proxy variables, the plugin saves them before it first
+  sets its own and puts them back when its proxy is removed or an account is set to
+  `off`. `off` means "the plugin sets no proxy", not "ignore your own".
+- Claude Code reads proxy variables when a session starts: restart running sessions
+  after changing a proxy (`claude-accounts run <slot> -- --continue`).
+- Proxies are managed from the CLI for now; the manager page and sidebar panel do not
+  show them yet.

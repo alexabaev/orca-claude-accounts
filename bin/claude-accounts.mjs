@@ -3,6 +3,7 @@
 import { createInterface } from 'node:readline'
 import { openUrl } from '../lib/open-in-orca.mjs'
 import { BACKEND_LABELS } from '../lib/secrets.mjs'
+import { parseProxyUrl } from '../lib/proxy.mjs'
 import { runClaude } from '../lib/run.mjs'
 import { ensureManagerServer } from '../lib/server-process.mjs'
 import { DEFAULTS } from '../lib/settings.mjs'
@@ -11,6 +12,9 @@ import {
   addAccount,
   sameOrgNote,
   checkAccounts,
+  proxyOverview,
+  setProxy,
+  setProxyMode,
   refreshUsage,
   removeAccount,
   renameAccount,
@@ -41,12 +45,46 @@ const USAGE = `claude-accounts — switch Claude Code between setup-token accoun
   claude-accounts run <slot|label> [-- claude args]
                                      start claude on that account in this terminal only;
                                      other sessions keep the account in use
+  claude-accounts proxy              show the proxy of every account
+  claude-accounts proxy set <url> [--http <url>] [--no-proxy <list>] [--for <slot|label>]
+                                     global proxy, or one account's own (--for); <url> is
+                                     used for https and, without --http, for http too;
+                                     http://user@host:port asks for the password
+  claude-accounts proxy off [--for <slot|label>]
+                                     remove the global proxy / connect this account directly
+  claude-accounts proxy inherit --for <slot|label>
+                                     the account uses the global proxy again
+  claude-accounts proxy test [slot|label]
+                                     check tokens through their proxies (uses no quota)
   claude-accounts config [key [value|default]]
                                      show or change settings (usagePollMinutes, probeModel)
 
 Token input: hidden prompt, or pipe it: pbpaste | claude-accounts add "Work"`
 
-async function readToken() {
+function redactUrl(url) {
+  if (!url) return ''
+  const parsed = new URL(url)
+  if (parsed.password) parsed.password = '***'
+  return parsed.toString().replace(/\/$/, '')
+}
+
+/** Pulls `--name value` options out of an argument list. */
+function takeOptions(args, names) {
+  const options = {}
+  const rest = []
+  for (let i = 0; i < args.length; i++) {
+    const name = names.find((candidate) => args[i] === `--${candidate}`)
+    if (name) {
+      if (args[i + 1] === undefined) throw new Error(`--${name} needs a value`)
+      options[name] = args[++i]
+    } else {
+      rest.push(args[i])
+    }
+  }
+  return { options, rest }
+}
+
+async function readToken(prompt = 'Paste token (sk-ant-oat01-…): ') {
   if (!process.stdin.isTTY) {
     let data = ''
     for await (const chunk of process.stdin) data += chunk
@@ -59,7 +97,7 @@ async function readToken() {
     if (!muted) process.stdout.write(text)
   }
   return new Promise((resolve) => {
-    rl.question('Paste token (sk-ant-oat01-…): ', (answer) => {
+    rl.question(prompt, (answer) => {
       rl.close()
       process.stdout.write('\n')
       resolve(answer)
@@ -165,10 +203,65 @@ async function main([command, arg, ...rest]) {
       const ref = (split === -1 ? all : all.slice(0, split)).join(' ').trim()
       const claudeArgs = split === -1 ? [] : all.slice(split + 1)
       need(ref, 'claude-accounts run <slot|label> [-- claude args]')
-      const { account, token } = await tokenFor(ref)
-      console.error(`claude-accounts: starting Claude Code as "${account.label}" (this terminal only)`)
-      process.exitCode = await runClaude(token, claudeArgs)
+      const { account, token, proxy } = await tokenFor(ref)
+      const via = proxy ? ` via proxy ${redactUrl(proxy.https || proxy.http)}` : ''
+      console.error(`claude-accounts: starting Claude Code as "${account.label}"${via} (this terminal only)`)
+      process.exitCode = await runClaude(token, claudeArgs, { proxy })
       return
+    }
+    case 'proxy': {
+      const { options, rest: words } = takeOptions([arg, ...rest].filter((part) => part !== undefined), ['for', 'http', 'no-proxy'])
+      const [action = 'show', ...more] = words
+      const target = options.for ?? 'global'
+      if (action === 'show') {
+        const view = await proxyOverview()
+        console.log(`global              ${view.global}`)
+        for (const row of view.accounts) {
+          const from = { own: 'own', off: 'off', global: 'global', none: '—' }[row.source]
+          console.log(`${row.active ? '●' : '○'} ${row.slot}. ${row.label.padEnd(16)} [${from}] ${row.proxy}`)
+        }
+        return
+      }
+      if (action === 'set') {
+        const httpsUrl = need(more[0], 'claude-accounts proxy set <url> [--http <url>] [--no-proxy <list>] [--for <slot|label>]')
+        const httpUrl = options.http ?? httpsUrl
+        const passwords = {}
+        // A user name without a password: ask once (same proxy) or per URL.
+        const asked = new Map()
+        for (const [kind, url] of [['https', httpsUrl], ['http', httpUrl]]) {
+          const parsed = parseProxyUrl(url)
+          if (parsed.password || !new URL(parsed.url).username) continue
+          if (!asked.has(parsed.url)) {
+            const answer = (await readToken(`Password for ${parsed.url} (empty = none): `)).replace(/[\r\n]+$/, '')
+            asked.set(parsed.url, answer || null)
+          }
+          passwords[kind] = asked.get(parsed.url)
+        }
+        const text = await setProxy(target, { https: httpsUrl, http: httpUrl, noProxy: options['no-proxy'], passwords })
+        console.log(`${target === 'global' ? 'Global proxy' : `Proxy of "${target}"`}: ${text}`)
+        console.log('Running Claude Code sessions pick up a proxy change after a restart (claude-accounts run … -- --continue).')
+        return
+      }
+      if (action === 'off' || action === 'inherit') {
+        if (action === 'inherit' && target === 'global') throw new Error('usage: claude-accounts proxy inherit --for <slot|label>')
+        await setProxyMode(target, action)
+        console.log(
+          target === 'global'
+            ? 'Global proxy removed.'
+            : action === 'off'
+              ? `"${target}" now connects directly.`
+              : `"${target}" uses the global proxy again.`
+        )
+        return
+      }
+      if (action === 'test') {
+        const ref = more.join(' ').trim()
+        for (const account of await checkAccounts(ref || undefined)) {
+          console.log(`${account.lastCheck.state.padEnd(8)} ${account.label} — ${account.lastCheck.message}`)
+        }
+        return
+      }
+      throw new Error(`unknown proxy action "${action}" (show, set, off, inherit, test)`)
     }
     case 'config': {
       if (!arg) {
