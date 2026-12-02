@@ -68,6 +68,59 @@
       .current strong {
         font-weight: 600;
       }
+      .proxy-card {
+        margin-top: -6px;
+      }
+      .proxy-card svg {
+        width: 16px;
+        height: 16px;
+        flex: none;
+        fill: none;
+        stroke: var(--muted-foreground);
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .proxy-card .grow {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .proxy-card .muted {
+        color: var(--muted-foreground);
+      }
+      .modes {
+        display: grid;
+        gap: 6px;
+        margin: 0 0 12px;
+      }
+      .modes label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .modes input {
+        accent-color: var(--primary);
+      }
+      .field-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      @media (max-width: 520px) {
+        .field-row {
+          grid-template-columns: 1fr;
+        }
+      }
+      #p-password-hint {
+        display: block;
+        margin: -6px 0 12px;
+      }
+      .buttons .spacer {
+        flex: 1;
+      }
       .dot {
         width: 8px;
         height: 8px;
@@ -568,6 +621,12 @@
         <div>In use: <strong id="current-label">…</strong></div>
       </div>
 
+      <div class="current proxy-card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>
+        <div class="grow" id="proxy-summary">Proxy: …</div>
+        <button id="proxy-edit">Set up proxy</button>
+      </div>
+
       <div class="list" id="list"></div>
 
       <div class="footer">
@@ -603,6 +662,53 @@
         <div class="buttons">
           <button type="button" id="d-cancel">Cancel</button>
           <button type="submit" class="primary" id="d-ok"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="pdialog">
+      <form method="dialog" id="pform">
+        <h2 id="p-title">Proxy</h2>
+        <p id="p-desc"></p>
+        <div class="modes" id="p-modes">
+          <label><input type="radio" name="p-mode" value="inherit" /> <span id="p-mode-inherit">Use the global proxy</span></label>
+          <label><input type="radio" name="p-mode" value="set" /> Use its own proxy</label>
+          <label><input type="radio" name="p-mode" value="off" /> No proxy</label>
+        </div>
+        <div id="p-fields">
+          <div class="field">
+            <label for="p-https">Proxy</label>
+            <input id="p-https" type="text" placeholder="proxy.example:3128" autocomplete="off" spellcheck="false" />
+            <span class="hint">host:port, or https://host:port for a proxy reached over TLS. Used for https:// addresses — Anthropic's API and almost all Claude Code traffic.</span>
+          </div>
+          <label class="check"><input id="p-same" type="checkbox" checked /> Use the same proxy for HTTP</label>
+          <div class="field" id="f-http" hidden>
+            <label for="p-http">HTTP proxy</label>
+            <input id="p-http" type="text" placeholder="Empty: http:// addresses go direct" autocomplete="off" spellcheck="false" />
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="p-user">User <span class="hint">(optional)</span></label>
+              <input id="p-user" type="text" autocomplete="off" spellcheck="false" />
+            </div>
+            <div class="field">
+              <label for="p-password">Password</label>
+              <input id="p-password" type="password" autocomplete="new-password" spellcheck="false" />
+            </div>
+          </div>
+          <span class="hint" id="p-password-hint">Kept in your system's secret store and never shown again. Leave it empty to keep the saved one.</span>
+          <div class="field">
+            <label for="p-noproxy">Exceptions (NO_PROXY)</label>
+            <input id="p-noproxy" type="text" placeholder="localhost, 127.0.0.1, .corp.example" autocomplete="off" spellcheck="false" />
+            <span class="hint">Hosts reached directly: a host, .domain for it and its subdomains, an IP, host:port, or * for everything.</span>
+          </div>
+        </div>
+        <div class="error" id="p-error"></div>
+        <div class="buttons">
+          <button type="button" class="danger" id="p-remove" hidden>Remove proxy</button>
+          <span class="spacer"></span>
+          <button type="button" id="p-cancel">Cancel</button>
+          <button type="submit" class="primary" id="p-ok">Save</button>
         </div>
       </form>
     </dialog>
@@ -669,6 +775,7 @@
         key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
         trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
         check: '<path d="M20 6 9 17l-5-5"/>',
+        globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
         gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
         shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>'
       }
@@ -803,6 +910,7 @@
         $('current-dot').className = 'dot' + (active ? ' on' : '')
         $('off').hidden = !active
         $('drift').className = 'alert' + (state.drift ? ' show' : '')
+        renderProxySummary()
 
         var list = $('list')
         list.textContent = ''
@@ -840,6 +948,8 @@
             plain.title = 'No system keyring was available, so this token is in a file readable only by your user. Install/unlock a keyring (GNOME Keyring, KWallet) and update the token to move it.'
             meta.appendChild(plain)
           }
+          var proxyBadge = accountProxyBadge(account)
+          if (proxyBadge) meta.appendChild(proxyBadge)
           var updated = el('span', '', 'Token updated ' + new Date(account.tokenUpdatedAt).toLocaleDateString())
           if (account.storageLabel) updated.title = 'Stored in: ' + account.storageLabel
           meta.appendChild(updated)
@@ -863,6 +973,9 @@
           actions.appendChild(iconButton('shield', 'Check token', function () {
             runCheck({ id: account.id })
           }))
+          actions.appendChild(iconButton('globe', 'Proxy', function () {
+            openProxyDialog(account)
+          }))
           actions.appendChild(iconButton('pencil', 'Edit label', function () {
             openDialog('rename', account)
           }))
@@ -876,6 +989,177 @@
           list.appendChild(row)
         })
       }
+
+      // ---------- proxy ----------
+      function hostOf(url) {
+        try {
+          return new URL(url).host
+        } catch (error) {
+          return url
+        }
+      }
+
+      function proxyShort(view) {
+        if (!view || view.mode !== 'custom') return ''
+        var https = view.https ? hostOf(view.https) : ''
+        var http = view.http ? hostOf(view.http) : ''
+        var text = https && http && https !== http ? 'https ' + https + ' · http ' + http : https || http
+        if (view.noProxy) text += ' · except ' + view.noProxy
+        return text
+      }
+
+      function renderProxySummary() {
+        var box = $('proxy-summary')
+        box.textContent = ''
+        if (state.proxy) {
+          box.appendChild(document.createTextNode('Proxy for all accounts: '))
+          var strong = el('strong', '', proxyShort(state.proxy))
+          strong.title = state.proxy.text
+          box.appendChild(strong)
+          $('proxy-edit').textContent = 'Edit proxy'
+        } else {
+          box.appendChild(el('span', 'muted', 'No proxy: Claude Code and this page connect directly.'))
+          $('proxy-edit').textContent = 'Set up proxy'
+        }
+      }
+
+      function accountProxyBadge(account) {
+        if (account.proxySource === 'own') {
+          var own = el('span', 'badge', 'Proxy: ' + proxyShort(account.proxy))
+          own.title = 'Own proxy: ' + account.proxy.text
+          return own
+        }
+        if (account.proxySource === 'off') {
+          var off = el('span', 'badge', 'No proxy')
+          off.title = 'This account does not use the global proxy.'
+          return off
+        }
+        return null
+      }
+
+      var proxyTarget = null // null = global, else the account
+
+      // Shown without the user name (it has its own field); http:// is implied.
+      function splitProxy(url) {
+        if (!url) return { address: '', user: '' }
+        try {
+          var parsed = new URL(url)
+          var user = decodeURIComponent(parsed.username)
+          var address = (parsed.protocol === 'https:' ? 'https://' : '') + parsed.host
+          return { address: address, user: user }
+        } catch (error) {
+          return { address: url, user: '' }
+        }
+      }
+
+      function setProxyFields(view) {
+        var custom = view && view.mode === 'custom' ? view : null
+        var main = splitProxy(custom ? custom.https || custom.http : '')
+        var http = splitProxy(custom ? custom.http : '')
+        $('p-https').value = main.address
+        $('p-user').value = main.user || http.user
+        var same = !custom || !custom.https || custom.http === custom.https
+        $('p-same').checked = same
+        $('p-http').value = same ? '' : http.address
+        $('f-http').hidden = same
+        $('p-noproxy').value = custom ? custom.noProxy || '' : ''
+        $('p-password').value = ''
+        var saved = custom && (custom.hasPassword.https || custom.hasPassword.http)
+        $('p-password').placeholder = saved ? '•••••• (saved)' : ''
+      }
+
+      $('p-same').addEventListener('change', function () {
+        $('f-http').hidden = $('p-same').checked
+        if (!$('p-same').checked) $('p-http').focus()
+      })
+
+      function proxyMode() {
+        var picked = document.querySelector('input[name="p-mode"]:checked')
+        return picked ? picked.value : 'set'
+      }
+
+      function syncProxyMode() {
+        $('p-fields').hidden = proxyTarget !== null && proxyMode() !== 'set'
+      }
+
+      function openProxyDialog(account) {
+        proxyTarget = account || null
+        $('p-error').textContent = ''
+        if (!account) {
+          $('p-title').textContent = 'Proxy for all accounts'
+          $('p-desc').textContent =
+            'Used by Claude Code sessions, the default login and this page\'s token and usage checks. An account can override it.'
+          $('p-modes').hidden = true
+          $('p-remove').hidden = !state.proxy
+          setProxyFields(state.proxy)
+        } else {
+          $('p-title').textContent = 'Proxy for "' + account.label + '"'
+          $('p-desc').textContent = 'Applies to this account\'s Claude Code sessions and its token and usage checks.'
+          $('p-modes').hidden = false
+          $('p-remove').hidden = true
+          $('p-mode-inherit').textContent = state.proxy
+            ? 'Use the global proxy (' + proxyShort(state.proxy) + ')'
+            : 'Use the global proxy (none set)'
+          var mode = account.proxySource === 'own' ? 'set' : account.proxySource === 'off' ? 'off' : 'inherit'
+          document.querySelector('input[name="p-mode"][value="' + mode + '"]').checked = true
+          setProxyFields(account.proxySource === 'own' ? account.proxy : null)
+        }
+        syncProxyMode()
+        $('pdialog').showModal()
+        if (!$('p-fields').hidden) $('p-https').focus()
+      }
+
+      function closeProxyDialog() {
+        $('p-password').value = ''
+        $('pdialog').close()
+      }
+
+      Array.prototype.forEach.call(document.querySelectorAll('input[name="p-mode"]'), function (input) {
+        input.addEventListener('change', syncProxyMode)
+      })
+
+      function sendProxy(body) {
+        $('p-ok').disabled = true
+        return act('proxy', body)
+          .then(closeProxyDialog)
+          .catch(function (error) {
+            $('p-error').textContent = error.message
+          })
+          .finally(function () {
+            $('p-ok').disabled = false
+          })
+      }
+
+      $('pform').addEventListener('submit', function (event) {
+        event.preventDefault()
+        var target = proxyTarget ? proxyTarget.id : 'global'
+        var mode = proxyTarget ? proxyMode() : 'set'
+        if (mode !== 'set') return sendProxy({ target: target, mode: mode })
+        if (!$('p-https').value.trim()) {
+          $('p-error').textContent = 'Enter the proxy address.'
+          return
+        }
+        sendProxy({
+          target: target,
+          mode: 'set',
+          proxy: $('p-https').value,
+          sameForHttp: $('p-same').checked,
+          httpProxy: $('p-http').value,
+          user: $('p-user').value,
+          noProxy: $('p-noproxy').value,
+          password: $('p-password').value
+        })
+      })
+      $('p-remove').addEventListener('click', function () {
+        sendProxy({ target: 'global', mode: 'off' })
+      })
+      $('p-cancel').addEventListener('click', closeProxyDialog)
+      $('pdialog').addEventListener('close', function () {
+        $('p-password').value = ''
+      })
+      $('proxy-edit').addEventListener('click', function () {
+        openProxyDialog(null)
+      })
 
       function refresh() {
         return request('GET', 'state')
@@ -1007,7 +1291,7 @@
       setInterval(autoUsage, 60 * 1000)
       // Follow Orca theme changes and edits made from the CLI or palette commands.
       setInterval(function () {
-        if (!document.hidden && !$('dialog').open) refresh()
+        if (!document.hidden && !$('dialog').open && !$('pdialog').open) refresh()
       }, 3000)
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) refresh().then(autoUsage)

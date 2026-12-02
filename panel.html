@@ -441,6 +441,16 @@
           return h('span', { class: 'badge' + (cls ? ' ' + cls : ''), text: text })
         }
 
+        // Proxy: host only (no user name); set up on the Manage accounts page.
+        function proxyBadge(account) {
+          var proxy = account.proxy
+          if (!proxy || proxy.source === 'none') return null
+          if (proxy.source === 'off') return badge('no proxy')
+          var b = badge((proxy.source === 'own' ? 'own proxy ' : 'proxy ') + (proxy.host || ''))
+          b.title = proxy.source === 'own' ? 'This account uses its own proxy' : 'Global proxy (Manage accounts → Proxy)'
+          return b
+        }
+
         function expiryBadge(account) {
           if (account.expiry === 'expired') return badge('expired ' + -account.daysLeft + 'd ago', 'bad')
           if (account.expiry === 'soon') return badge('expires in ' + account.daysLeft + 'd', 'warn')
@@ -538,6 +548,8 @@
           var busy = !!pending[key]
           var meta = []
           meta.push(expiryBadge(account))
+          var pb = proxyBadge(account)
+          if (pb) meta.push(pb)
           if (account.checkState === 'invalid') meta.push(badge('token rejected', 'bad'))
 
           var side = [

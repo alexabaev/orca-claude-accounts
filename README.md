@@ -84,16 +84,16 @@ Choose **one** of the two options.
 2. Choose to install a plugin from **Git** and enter this URL **including the `#` part**:
 
    ```
-   https://github.com/alexabaev/orca-claude-accounts.git#v0.15.0
+   https://github.com/alexabaev/orca-claude-accounts.git#v0.16.0
    ```
 
-   The `#v0.15.0` pins the exact release; Orca requires a tag or commit after `#`.
+   The `#v0.16.0` pins the exact release; Orca requires a tag or commit after `#`.
 3. Enable **Claude Accounts** and approve its permission (it only shows notifications).
 
 ### Option B — developer path (easy updates)
 
 ```sh
-git clone --branch v0.15.0 https://github.com/alexabaev/orca-claude-accounts.git
+git clone --branch v0.16.0 https://github.com/alexabaev/orca-claude-accounts.git
 cd orca-claude-accounts
 npm link        # optional: adds the `claude-accounts` command (Node.js 18+)
 ```
@@ -390,5 +390,9 @@ claude-accounts proxy off        # remove the global proxy
   `off`. `off` means "the plugin sets no proxy", not "ignore your own".
 - Claude Code reads proxy variables when a session starts: restart running sessions
   after changing a proxy (`claude-accounts run <slot> -- --continue`).
-- Proxies are managed from the CLI for now; the manager page and sidebar panel do not
-  show them yet.
+- **On the Manage accounts page** (v0.16.0): the *Proxy for all accounts* bar under
+  "In use" opens the global proxy — one address, *Use the same proxy for HTTP* (on by
+  default; turn it off for a separate HTTP proxy), user, password and exceptions. The
+  globe button on an account picks *Use the global proxy*, *Use its own proxy* or
+  *No proxy*. Leave the password empty to keep the saved one; it is never sent back to
+  the page. The sidebar panel shows each account's proxy host.

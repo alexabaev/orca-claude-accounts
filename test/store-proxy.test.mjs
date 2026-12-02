@@ -91,3 +91,16 @@ test('bad input is refused before anything is stored', async () => {
   await assert.rejects(store.setProxy('global', { https: 'http://x:1', passwords: { https: 'pw' } }), /no user name/)
   assert.equal(await store.readGlobalProxy(), null)
 })
+
+test('a second proxy with the same user name shares the saved password', async () => {
+  await store.setProxy('global', { https: 'http://bob@a:1', http: 'http://bob@a:1', passwords: { https: 'pw', http: 'pw' } })
+  // Edit: http moves elsewhere, no password typed (the UI keeps the saved one).
+  await store.setProxy('global', { https: 'http://bob@a:1', http: 'http://bob@b:2' })
+  const proxy = await store.resolveProxy(null)
+  assert.equal(proxy.https, 'http://bob:pw@a:1')
+  assert.equal(proxy.http, 'http://bob:pw@b:2')
+  // A different user name does not borrow it.
+  await store.setProxy('global', { https: 'http://bob@a:1', http: 'http://eve@b:2' })
+  assert.equal((await store.resolveProxy(null)).http, 'http://eve@b:2')
+  await store.setProxyMode('global', 'off')
+})
