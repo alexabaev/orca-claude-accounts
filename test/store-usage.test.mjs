@@ -22,13 +22,15 @@ test('a slow usage probe does not undo a change made meanwhile', async () => {
   await store.addAccount('Two', 'sk-ant-oat01-bbbb')
   await store.writeSetting('probeModel', 'claude-haiku-9')
   let model
+  // Both probes run at once; only the first one plays "another process".
+  let meanwhile = null
   globalThis.fetch = async (_url, init) => {
     model = JSON.parse(init.body).model
-    // Another process renames and adds while the request is in flight.
-    if (!(await store.loadMetadata()).accounts.some((a) => a.label === 'Renamed')) {
+    meanwhile ??= (async () => {
       await store.renameAccount('1', 'Renamed')
       await store.addAccount('Three', 'sk-ant-oat01-cccc')
-    }
+    })()
+    await meanwhile
     return new Response('{}', {
       status: 200,
       headers: { 'anthropic-ratelimit-unified-5h-utilization': '0.5' }

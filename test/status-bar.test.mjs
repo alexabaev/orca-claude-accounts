@@ -43,12 +43,12 @@ const usage = (five, seven, extra = {}) => ({
 
 test('usage of the active account joins the label', () => {
   const item = statusBarFor({ drift: false, accounts: [account({ usage: usage(34, 12) })] }, NOW)
-  assert.equal(item.text, 'Claude: Work · 5h 34%')
+  assert.equal(item.text, 'Claude: Work · 5h 34% · 7d 12%')
   assert.equal(item.tone, 'neutral')
   assert.match(item.tooltip, /5h 34% \(resets in 2h 30m\) · 7d 12% \(resets in 3d\) — checked 5m ago/)
 })
 
-test('the 7-day window shows once it is the tight one', () => {
+test('a high 7-day window warns', () => {
   const item = statusBarFor({ drift: false, accounts: [account({ usage: usage(20, 85) })] }, NOW)
   assert.equal(item.text, 'Claude: Work · 5h 20% · 7d 85%')
   assert.equal(item.tone, 'warning')
@@ -70,6 +70,11 @@ test('usage never hides a worse token state', () => {
     NOW
   )
   assert.equal(item.tone, 'danger')
+})
+
+test('a missing window is left out', () => {
+  const item = statusBarFor({ drift: false, accounts: [account({ usage: usage(null, 40) })] }, NOW)
+  assert.equal(item.text, 'Claude: Work · 7d 40%')
 })
 
 test('only usage of the active account counts', () => {

@@ -84,16 +84,16 @@ Choose **one** of the two options.
 2. Choose to install a plugin from **Git** and enter this URL **including the `#` part**:
 
    ```
-   https://github.com/alexabaev/orca-claude-accounts.git#v0.16.0
+   https://github.com/alexabaev/orca-claude-accounts.git#v0.16.1
    ```
 
-   The `#v0.16.0` pins the exact release; Orca requires a tag or commit after `#`.
+   The `#v0.16.1` pins the exact release; Orca requires a tag or commit after `#`.
 3. Enable **Claude Accounts** and approve its permission (it only shows notifications).
 
 ### Option B — developer path (easy updates)
 
 ```sh
-git clone --branch v0.16.0 https://github.com/alexabaev/orca-claude-accounts.git
+git clone --branch v0.16.1 https://github.com/alexabaev/orca-claude-accounts.git
 cd orca-claude-accounts
 npm link        # optional: adds the `claude-accounts` command (Node.js 18+)
 ```
@@ -311,8 +311,7 @@ because Orca starts plugins without `XDG_CONFIG_HOME`/`APPDATA`.
 
 Changes in this fork since upstream v0.13.0:
 
-- **Usage in the status bar.** The item reads `Claude: <label> · 5h 34%`; the 7-day
-  window joins it once it is the tighter one. It turns amber from 80 % and red with ⛔
+- **Usage in the status bar.** The item reads `Claude: <label> · 5h 34% · 7d 61%`. It turns amber from 80 % and red with ⛔
   when a limit is reached. The tooltip shows both windows, reset times and how old the
   reading is.
 - **Background usage polling.** While Orca runs, the worker re-reads usage for every
