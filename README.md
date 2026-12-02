@@ -85,16 +85,16 @@ Choose **one** of the two options.
 2. Choose to install a plugin from **Git** and enter this URL **including the `#` part**:
 
    ```
-   https://github.com/alexabaev/orca-claude-accounts.git#v0.19.0
+   https://github.com/alexabaev/orca-claude-accounts.git#v0.19.1
    ```
 
-   The `#v0.19.0` pins the exact release; Orca requires a tag or commit after `#`.
+   The `#v0.19.1` pins the exact release; Orca requires a tag or commit after `#`.
 3. Enable **Claude Accounts** and approve its permission (it only shows notifications).
 
 ### Option B — developer path (easy updates)
 
 ```sh
-git clone --branch v0.19.0 https://github.com/alexabaev/orca-claude-accounts.git
+git clone --branch v0.19.1 https://github.com/alexabaev/orca-claude-accounts.git
 cd orca-claude-accounts
 npm link        # optional: adds the `claude-accounts` command (Node.js 18+)
 ```
@@ -313,7 +313,8 @@ because Orca starts plugins without `XDG_CONFIG_HOME`/`APPDATA`.
 ### Turn off — back to Claude Code's defaults (v0.19.0)
 
 *Use default login* only removes the token; the global proxy still applies. **Turn off**
-(Manage accounts footer, command palette *Claude Account: Turn Off (restore Claude Code
+(the *Off — Claude Code defaults* row at the end of the account list on Manage accounts,
+next to *Default login*; command palette *Claude Account: Turn Off (restore Claude Code
 defaults)*, or `claude-accounts disable`) removes everything the plugin put into
 `~/.claude/settings.json` — the token and `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` —
 here and on every remote host, and puts back your own proxy values if you had any.
@@ -366,6 +367,9 @@ How it works and what it needs:
 
 Changes in this fork since upstream v0.13.0:
 
+- **Reset times like Claude.ai.** Weekly windows read `resets Tue 12:00 AM` (weekday and
+  time in this computer's time zone, rounded to the minute); the full date and time zone
+  are in the tooltip.
 - **Usage in the status bar.** The item reads `Claude: <label> · 5h 34% · 7d 61%`, plus
   any further window Anthropic reports (e.g. `Fable 16%`); `usage ?` with the error in
   the tooltip when the last check failed. `claude-accounts usage --raw` prints the

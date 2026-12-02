@@ -45,7 +45,7 @@ test('usage of the active account joins the label', () => {
   const item = statusBarFor({ drift: false, accounts: [account({ usage: usage(34, 12) })] }, NOW)
   assert.equal(item.text, 'Claude: Work · 5h 34% · 7d 12%')
   assert.equal(item.tone, 'neutral')
-  assert.match(item.tooltip, /5h 34% \(resets in 2h 30m\) · 7d 12% \(resets in 3d\) — checked 5m ago/)
+  assert.match(item.tooltip, /5h 34% \(resets in 2h 30m\) · 7d 12% \(resets \S+ \d\d?:\d\d( [AP]M)?\) — checked 5m ago/)
 })
 
 test('a high 7-day window warns', () => {
@@ -103,7 +103,7 @@ test('extra windows such as Fable join the bar', () => {
   u.extra = [{ name: '7d_fable', label: 'Fable', percent: 16, resetsAt: '2026-12-05T12:00:00Z' }]
   const item = statusBarFor({ drift: false, accounts: [account({ usage: u })] }, NOW)
   assert.equal(item.text, 'Claude: Work · 5h 26% · 7d 12% · Fable 16%')
-  assert.match(item.tooltip, /Fable 16% \(resets in 3d\)/)
+  assert.match(item.tooltip, /Fable 16% \(resets \S+ \d\d?:\d\d( [AP]M)?\)/)
 })
 
 test('a remote host that missed the switch is flagged', () => {
@@ -119,4 +119,17 @@ test('a remote host that missed the switch is flagged', () => {
 test('a plugin that is turned off says so', () => {
   const item = statusBarFor({ drift: false, off: true, accounts: [account({ active: false })] }, NOW)
   assert.equal(item.text, 'Claude: off')
+})
+
+test('a weekly reset reads as weekday and time, rounded to the minute', () => {
+  const u = usage(10, 10)
+  // 40 s before midnight local time on a Monday, three days ahead.
+  const monday = new Date(NOW + 3 * 86_400_000)
+  monday.setHours(23, 59, 40, 0)
+  u.sevenDay.resetsAt = monday.toISOString()
+  const item = statusBarFor({ drift: false, accounts: [account({ usage: u })] }, NOW)
+  const midnight = new Date(monday.getTime() + 20_000)
+  const expected = `${midnight.toLocaleDateString([], { weekday: 'short' })} ${midnight.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+  assert.ok(item.tooltip.includes(`7d 10% (resets ${expected})`), item.tooltip)
+  assert.notEqual(expected.split(' ')[0], monday.toLocaleDateString([], { weekday: 'short' }), 'rounds into the next day')
 })

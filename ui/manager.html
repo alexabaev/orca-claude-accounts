@@ -227,6 +227,22 @@
         min-width: 0;
         flex: 1;
       }
+      .row.mode .slot {
+        font-size: 12px;
+      }
+      .row.mode .desc {
+        margin-top: 2px;
+        font-size: 12px;
+        color: var(--muted-foreground);
+      }
+      .modes-head {
+        padding: 8px 14px 6px;
+        border-top: 1px solid var(--border);
+        font-size: 11px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted-foreground);
+      }
       .label {
         font-weight: 500;
         overflow: hidden;
@@ -682,8 +698,6 @@
           >Get a token: sign in to claude.ai with the account, run <code>claude setup-token</code>, copy the
           <code>sk-ant-oat01-…</code> value.</span
         >
-        <button class="ghost" id="off" hidden title="Remove the token; the global proxy still applies">Use default login</button>
-        <button class="ghost" id="disable" title="Remove the plugin's token and proxy everywhere and restore Claude Code's own settings. Accounts are kept.">Turn off</button>
       </div>
     </main>
 
@@ -893,8 +907,29 @@
         var total = Math.round(ms / 60000)
         var h = Math.floor(total / 60)
         var m = total % 60
-        if (h >= 48) return 'resets ' + new Date(iso).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
+        if (h >= 24) return 'resets ' + resetMoment(iso)
         return 'resets in ' + (h ? h + 'h ' : '') + m + 'm'
+      }
+
+      // Like Claude.ai: weekday and time, in this computer's time zone. Rounded to
+      // the minute, so a reset at 23:59:40 reads as the next day's 00:00.
+      function resetMoment(iso) {
+        var when = new Date(Math.round(Date.parse(iso) / 60000) * 60000)
+        return (
+          when.toLocaleDateString([], { weekday: 'short' }) +
+          ' ' +
+          when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        )
+      }
+
+      function resetTitle(iso) {
+        if (!iso) return ''
+        var when = new Date(Math.round(Date.parse(iso) / 60000) * 60000)
+        var zone = ''
+        try {
+          zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+        } catch (error) {}
+        return 'Resets ' + when.toLocaleString([], { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + (zone ? ' (' + zone + ')' : '')
       }
 
       function usageBar(name, win) {
@@ -910,7 +945,9 @@
         fill.style.width = pct + '%'
         track.appendChild(fill)
         wrap.appendChild(track)
-        wrap.appendChild(el('div', 'ubar-reset', win ? resetText(win.resetsAt) : ''))
+        var reset = el('div', 'ubar-reset', win ? resetText(win.resetsAt) : '')
+        if (win && win.resetsAt) reset.title = resetTitle(win.resetsAt)
+        wrap.appendChild(reset)
         return wrap
       }
 
@@ -991,8 +1028,6 @@
             ? 'Off — Claude Code uses its own settings and /login'
             : 'Default login (no token)'
         $('current-dot').className = 'dot' + (active ? ' on' : '')
-        $('off').hidden = !active
-        $('disable').hidden = Boolean(state.off)
         $('drift').className = 'alert' + (state.drift ? ' show' : '')
         renderProxySummary()
         renderRemotes()
@@ -1004,7 +1039,6 @@
           empty.appendChild(el('strong', '', 'No accounts yet'))
           empty.appendChild(document.createTextNode('Add one with its claude setup-token token.'))
           list.appendChild(empty)
-          return
         }
         state.accounts.forEach(function (account) {
           var row = el('div', 'row' + (account.active ? ' active' : ''))
@@ -1070,6 +1104,56 @@
           actions.appendChild(iconButton('trash', 'Remove', function () {
             openDialog('remove', account)
           }, 'danger-hover'))
+          row.appendChild(actions)
+          list.appendChild(row)
+        })
+        renderModes(list, !active)
+      }
+
+      // The two choices that are not an account: Claude Code's own /login session
+      // (with the plugin's global proxy), and the plugin turned off entirely.
+      function renderModes(list, noAccount) {
+        list.appendChild(el('div', 'modes-head', 'Without a token'))
+        var modes = [
+          {
+            id: 'off',
+            mark: '↺',
+            label: 'Default login (no token)',
+            desc: "Claude Code uses its own /login session (e.g. a Max plan). The plugin's global proxy still applies.",
+            active: noAccount && !state.off,
+            button: 'Use'
+          },
+          {
+            id: 'disable',
+            mark: '⏻',
+            label: 'Off — Claude Code defaults',
+            desc: "Removes the plugin's token and proxy here and on remote hosts; your own settings come back. Accounts are kept.",
+            active: Boolean(state.off),
+            button: 'Turn off'
+          }
+        ]
+        modes.forEach(function (mode) {
+          var row = el('div', 'row mode' + (mode.active ? ' active' : ''))
+          row.appendChild(el('div', 'slot', mode.mark))
+          var info = el('div', 'info')
+          info.appendChild(el('div', 'label', mode.label))
+          info.appendChild(el('div', 'desc', mode.desc))
+          if (mode.active) {
+            var meta = el('div', 'meta')
+            meta.appendChild(el('span', 'badge inuse', 'In use'))
+            info.appendChild(meta)
+          }
+          row.appendChild(info)
+          var actions = el('div', 'actions')
+          if (!mode.active) {
+            var button = el('button', '', mode.button)
+            button.addEventListener('click', function () {
+              act(mode.id).catch(function (error) {
+                toast(error.message, true)
+              })
+            })
+            actions.appendChild(button)
+          }
           row.appendChild(actions)
           list.appendChild(row)
         })
@@ -1505,17 +1589,6 @@
       })
       $('add').addEventListener('click', function () {
         openDialog('add')
-      })
-      $('disable').addEventListener('click', function () {
-        // Reversible in one click (pick an account), so no confirmation.
-        act('disable').catch(function (error) {
-          toast(error.message, true)
-        })
-      })
-      $('off').addEventListener('click', function () {
-        act('off').catch(function (error) {
-          toast(error.message, true)
-        })
       })
 
       refresh().then(autoUsage)
