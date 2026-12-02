@@ -55,3 +55,27 @@ test('does not retry other errors', async () => {
   assert.equal(calls, 1)
   assert.deepEqual([usage.ok, usage.error], [false, 'invalid token'])
 })
+
+test('extra windows in the headers are picked up, overage is not', async () => {
+  globalThis.fetch = async () =>
+    answer(200, {
+      ...usageHeaders,
+      'anthropic-ratelimit-unified-7d_fable-utilization': '0.16',
+      'anthropic-ratelimit-unified-7d_fable-reset': '1796220000',
+      'anthropic-ratelimit-unified-overage-utilization': '0.0'
+    })
+  const usage = await fetchUsage('tok', { model: 'x', raw: true })
+  assert.deepEqual(
+    usage.extra.map((w) => [w.name, w.label, w.percent]),
+    [['7d_fable', 'Fable', 16]]
+  )
+  assert.equal(usage.headers['anthropic-ratelimit-unified-7d_fable-utilization'], '0.16')
+  assert.equal(usage.headers.model, 'x')
+})
+
+test('without extra headers the list is empty and no raw headers are kept', async () => {
+  globalThis.fetch = async () => answer(200, usageHeaders)
+  const usage = await fetchUsage('tok', { model: 'x' })
+  assert.deepEqual(usage.extra, [])
+  assert.equal(usage.headers, undefined)
+})

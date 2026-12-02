@@ -850,6 +850,9 @@
         }
         block.appendChild(usageBar('5-hour', usage.fiveHour))
         block.appendChild(usageBar('7-day', usage.sevenDay))
+        ;(usage.extra || []).forEach(function (win) {
+          block.appendChild(usageBar(win.label + ' (weekly)', win))
+        })
         var stamp = el('span', 'usage-at', (usage.status === 'rejected' ? 'Limit reached · ' : '') + 'read ' + new Date(usage.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
         block.appendChild(stamp)
         return block

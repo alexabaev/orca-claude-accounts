@@ -471,7 +471,9 @@
         }
 
         function usageView(usage) {
-          var box = h('div', { class: 'usage' }, [mini('5h', usage.fiveHour), mini('7d', usage.sevenDay)])
+          var bars = [mini('5h', usage.fiveHour), mini('7d', usage.sevenDay)]
+          ;(usage.extra || []).forEach(function (win) { bars.push(mini(win.label, win)) })
+          var box = h('div', { class: 'usage' }, bars)
           box.title = 'Usage read ' + new Date(usage.at).toLocaleString()
           return box
         }

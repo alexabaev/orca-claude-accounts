@@ -45,3 +45,13 @@ test('a slow usage probe does not undo a change made meanwhile', async () => {
   assert.equal(meta.accounts[2].usage, null)
   assert.equal(store.oldestUsageAt(meta), 0, 'an account without a reading makes usage due')
 })
+
+test('raw headers go back to the caller but never to disk', async () => {
+  globalThis.fetch = async () =>
+    new Response('{}', { status: 200, headers: { 'anthropic-ratelimit-unified-5h-utilization': '0.2' } })
+  const [read] = await store.refreshUsage('2', { raw: true })
+  assert.equal(read.usage.headers['anthropic-ratelimit-unified-5h-utilization'], '0.2')
+  const saved = (await store.loadMetadata()).accounts.find((a) => a.label === 'Two')
+  assert.equal(saved.usage.headers, undefined)
+  assert.equal(saved.usage.fiveHour.percent, 20)
+})

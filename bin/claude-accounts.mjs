@@ -37,6 +37,7 @@ const USAGE = `claude-accounts — switch Claude Code between setup-token accoun
   claude-accounts use <slot|label>   switch
   claude-accounts next               switch to the next account
   claude-accounts usage [slot|label] show 5-hour / 7-day usage (one tiny request per account)
+  claude-accounts usage --raw [slot] print the rate-limit headers Anthropic returns (diagnostics)
   claude-accounts check [slot|label] check tokens with Anthropic (all when omitted; uses no quota)
   claude-accounts token <slot|label> replace an account's token
   claude-accounts label <slot|label> <new label>
@@ -151,17 +152,26 @@ async function main([command, arg, ...rest]) {
     case 'next':
       return switched(await useNext())
     case 'usage': {
-      const ref = [arg, ...rest].join(' ').trim()
+      const words = [arg, ...rest].filter((part) => part !== undefined)
+      const raw = words.includes('--raw')
+      const ref = words.filter((part) => part !== '--raw').join(' ').trim()
       const time = (iso) => (iso ? new Date(iso).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '?')
-      for (const account of await refreshUsage(ref || undefined)) {
+      for (const account of await refreshUsage(ref || undefined, { raw })) {
         const u = account.usage
+        if (raw) {
+          console.log(`── ${account.label}`)
+          for (const [name, value] of Object.entries(u.headers ?? {})) console.log(`   ${name}: ${value}`)
+          if (!u.headers) console.log(`   (no response: ${u.error})`)
+          continue
+        }
         if (!u.ok) {
           console.log(`${account.label}: ${u.error}`)
           continue
         }
         const win = (w) => (w ? `${String(w.percent).padStart(5)}% (resets ${time(w.resetsAt)})` : '   n/a')
         const flag = u.status === 'rejected' ? '  ⛔ limit reached' : ''
-        console.log(`${account.label.padEnd(22)} 5h ${win(u.fiveHour)}   7d ${win(u.sevenDay)}${flag}`)
+        const extra = (u.extra ?? []).map((w) => `   ${w.label} ${win(w)}`).join('')
+        console.log(`${account.label.padEnd(22)} 5h ${win(u.fiveHour)}   7d ${win(u.sevenDay)}${extra}${flag}`)
       }
       return
     }

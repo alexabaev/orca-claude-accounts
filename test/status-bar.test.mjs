@@ -97,3 +97,11 @@ test('a failed usage check shows up instead of silently vanishing', () => {
   assert.equal(item.tone, 'warning')
   assert.match(item.tooltip, /usage check failed \(2m ago\): could not reach api\.anthropic\.com \(proxy p:1/)
 })
+
+test('extra windows such as Fable join the bar', () => {
+  const u = usage(26, 12)
+  u.extra = [{ name: '7d_fable', label: 'Fable', percent: 16, resetsAt: '2026-12-05T12:00:00Z' }]
+  const item = statusBarFor({ drift: false, accounts: [account({ usage: u })] }, NOW)
+  assert.equal(item.text, 'Claude: Work · 5h 26% · 7d 12% · Fable 16%')
+  assert.match(item.tooltip, /Fable 16% \(resets in 3d\)/)
+})
