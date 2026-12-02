@@ -682,7 +682,8 @@
           >Get a token: sign in to claude.ai with the account, run <code>claude setup-token</code>, copy the
           <code>sk-ant-oat01-…</code> value.</span
         >
-        <button class="ghost" id="off" hidden>Use default login</button>
+        <button class="ghost" id="off" hidden title="Remove the token; the global proxy still applies">Use default login</button>
+        <button class="ghost" id="disable" title="Remove the plugin's token and proxy everywhere and restore Claude Code's own settings. Accounts are kept.">Turn off</button>
       </div>
     </main>
 
@@ -984,9 +985,14 @@
         var active = state.accounts.filter(function (a) {
           return a.active
         })[0]
-        $('current-label').textContent = active ? active.label : 'Default login (no token)'
+        $('current-label').textContent = active
+          ? active.label
+          : state.off
+            ? 'Off — Claude Code uses its own settings and /login'
+            : 'Default login (no token)'
         $('current-dot').className = 'dot' + (active ? ' on' : '')
         $('off').hidden = !active
+        $('disable').hidden = Boolean(state.off)
         $('drift').className = 'alert' + (state.drift ? ' show' : '')
         renderProxySummary()
         renderRemotes()
@@ -1499,6 +1505,12 @@
       })
       $('add').addEventListener('click', function () {
         openDialog('add')
+      })
+      $('disable').addEventListener('click', function () {
+        // Reversible in one click (pick an account), so no confirmation.
+        act('disable').catch(function (error) {
+          toast(error.message, true)
+        })
       })
       $('off').addEventListener('click', function () {
         act('off').catch(function (error) {

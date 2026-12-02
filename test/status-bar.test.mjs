@@ -115,3 +115,8 @@ test('a remote host that missed the switch is flagged', () => {
   assert.equal(item.tone, 'warning')
   assert.match(item.tooltip, /not synced to srv/)
 })
+
+test('a plugin that is turned off says so', () => {
+  const item = statusBarFor({ drift: false, off: true, accounts: [account({ active: false })] }, NOW)
+  assert.equal(item.text, 'Claude: off')
+})

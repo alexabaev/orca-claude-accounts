@@ -85,16 +85,16 @@ Choose **one** of the two options.
 2. Choose to install a plugin from **Git** and enter this URL **including the `#` part**:
 
    ```
-   https://github.com/alexabaev/orca-claude-accounts.git#v0.18.4
+   https://github.com/alexabaev/orca-claude-accounts.git#v0.19.0
    ```
 
-   The `#v0.18.4` pins the exact release; Orca requires a tag or commit after `#`.
+   The `#v0.19.0` pins the exact release; Orca requires a tag or commit after `#`.
 3. Enable **Claude Accounts** and approve its permission (it only shows notifications).
 
 ### Option B — developer path (easy updates)
 
 ```sh
-git clone --branch v0.18.4 https://github.com/alexabaev/orca-claude-accounts.git
+git clone --branch v0.19.0 https://github.com/alexabaev/orca-claude-accounts.git
 cd orca-claude-accounts
 npm link        # optional: adds the `claude-accounts` command (Node.js 18+)
 ```
@@ -309,6 +309,17 @@ because Orca starts plugins without `XDG_CONFIG_HOME`/`APPDATA`.
 [MIT](LICENSE)
 
 ## Fork changes
+
+### Turn off — back to Claude Code's defaults (v0.19.0)
+
+*Use default login* only removes the token; the global proxy still applies. **Turn off**
+(Manage accounts footer, command palette *Claude Account: Turn Off (restore Claude Code
+defaults)*, or `claude-accounts disable`) removes everything the plugin put into
+`~/.claude/settings.json` — the token and `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` —
+here and on every remote host, and puts back your own proxy values if you had any.
+While off, proxy edits and re-syncs write nothing; the status bar reads `Claude: off`.
+Accounts, tokens, proxies and remote hosts are kept: choosing an account (or *Use default
+login*) turns the plugin on again.
 
 ### Remote hosts — SSH workspaces (v0.18.0)
 

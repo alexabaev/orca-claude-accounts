@@ -193,6 +193,21 @@ export default function activate(orca) {
   )
 
   orca.commands.register(
+    'disable',
+    run('turn the plugin off', async () => {
+      const remotes = await serial(() => store.turnOff())
+      const failed = (remotes ?? []).filter((result) => !result.ok).map((result) => result.host)
+      await notify(
+        'Claude Accounts: off',
+        failed.length
+          ? `Removed here; could not reach ${failed.join(', ')} yet (retrying).`
+          : 'Token and proxy removed everywhere; Claude Code uses its own settings and /login.'
+      )
+      return { active: null, off: true }
+    })
+  )
+
+  orca.commands.register(
     'show',
     run('show', async () => {
       const snapshot = await store.status()

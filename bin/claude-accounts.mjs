@@ -27,6 +27,7 @@ import {
   settingsPath,
   status,
   tokenFor,
+  turnOff,
   updateToken,
   useAccount,
   useNext,
@@ -48,6 +49,9 @@ const USAGE = `claude-accounts — switch Claude Code between setup-token accoun
   claude-accounts label <slot|label> <new label>
   claude-accounts rm <slot|label>    delete an account and its stored token
   claude-accounts off                remove the token; Claude Code falls back to /login
+                                     (the global proxy still applies)
+  claude-accounts disable            turn the plugin off: remove token AND proxy here and on
+                                     remote hosts, restore your own values; accounts are kept
   claude-accounts run <slot|label> [-- claude args]
                                      start claude on that account in this terminal only;
                                      other sessions keep the account in use
@@ -215,6 +219,16 @@ async function main([command, arg, ...rest]) {
       await useNone()
       console.log('Token removed; Claude Code falls back to its /login session.')
       return
+    case 'disable':
+    case 'turn-off': {
+      const remotes = await turnOff()
+      console.log('Turned off: token and proxy removed from ~/.claude/settings.json; your own values are back.')
+      for (const result of remotes ?? []) {
+        console.log(result.ok ? `  ✓ ${result.host}: cleaned` : `  ✕ ${result.host}: ${result.error}`)
+      }
+      console.log('Accounts are kept; `claude-accounts use <slot>` or `off` turns it back on.')
+      return
+    }
     case 'rm':
     case 'remove': {
       const account = await removeAccount(need([arg, ...rest].join(' '), 'claude-accounts rm <slot|label>'))

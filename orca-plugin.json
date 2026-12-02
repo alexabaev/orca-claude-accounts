@@ -4,7 +4,7 @@
   "execution": "trusted-worker",
   "id": "claude-accounts",
   "name": "Claude Accounts",
-  "version": "0.18.4",
+  "version": "0.19.0",
   "description": "Add, label, update, remove and switch Claude Code accounts (one-year `claude setup-token` tokens kept in your system secret store), with token checks and per-account usage. The sidebar panel works on desktop, Orca mobile and the browser client.",
   "author": {
     "name": "Nguyễn Duy Khương",
@@ -43,7 +43,8 @@
       { "id": "slot-3", "title": "Claude Account: Use Slot 3", "when": "global" },
       { "id": "slot-4", "title": "Claude Account: Use Slot 4", "when": "global" },
       { "id": "slot-5", "title": "Claude Account: Use Slot 5", "when": "global" },
-      { "id": "off", "title": "Claude Account: Use Default Login (no token)", "when": "global" }
+      { "id": "off", "title": "Claude Account: Use Default Login (no token)", "when": "global" },
+      { "id": "disable", "title": "Claude Account: Turn Off (restore Claude Code defaults)", "when": "global" }
     ],
     "keybindings": [
       { "command": "manage", "key": "Mod+Shift+M", "when": "global" },

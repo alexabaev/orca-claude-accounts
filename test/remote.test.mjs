@@ -184,3 +184,43 @@ test('a silent ssh failure is explained with ssh -v', async () => {
   assert.match(result.error, /Load key: no such file/)
   await store.removeRemoteHost('mute-box', { cleanup: false })
 })
+
+test('turning off removes token and proxy everywhere and keeps them off', async () => {
+  await store.addRemoteHost('offbox')
+  await store.setProxy('global', { https: 'http://p.corp:3128' })
+  await store.useAccount('1')
+  assert.equal((await remoteEnv('offbox')).HTTPS_PROXY, 'http://p.corp:3128')
+  const local = async () => JSON.parse(await readFile(store.claudeSettingsPath(), 'utf8')).env ?? {}
+  assert.equal((await local()).CLAUDE_CODE_OAUTH_TOKEN, 'sk-ant-oat01-aaaa')
+
+  const results = await store.turnOff()
+  assert.equal(results.find((r) => r.host === 'offbox').ok, true)
+  for (const env of [await local(), await remoteEnv('offbox')]) {
+    assert.equal(env.CLAUDE_CODE_OAUTH_TOKEN, undefined)
+    assert.equal(env.HTTPS_PROXY, undefined)
+  }
+  const state = await store.status()
+  assert.equal(state.off, true)
+  assert.equal(state.active, null)
+  assert.equal(state.drift, false)
+
+  // Proxy edits and re-syncs while off write nothing.
+  await store.setProxy('global', { https: 'http://other:1' })
+  await store.syncRemoteHosts()
+  assert.equal((await local()).HTTPS_PROXY, undefined)
+  assert.equal((await remoteEnv('offbox')).HTTPS_PROXY, undefined)
+
+  // Choosing an account turns it back on.
+  await store.useAccount('2')
+  assert.equal((await store.status()).off, false)
+  assert.equal((await remoteEnv('offbox')).CLAUDE_CODE_OAUTH_TOKEN, 'sk-ant-oat01-bbbb')
+  assert.equal((await remoteEnv('offbox')).HTTPS_PROXY, 'http://other:1')
+
+  // So does the default login (which keeps the global proxy).
+  await store.turnOff()
+  await store.useNone()
+  assert.equal((await store.status()).off, false)
+  assert.equal((await local()).HTTPS_PROXY, 'http://other:1')
+  await store.setProxyMode('global', 'off')
+  await store.removeRemoteHost('offbox')
+})
