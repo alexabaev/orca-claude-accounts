@@ -85,16 +85,16 @@ Choose **one** of the two options.
 2. Choose to install a plugin from **Git** and enter this URL **including the `#` part**:
 
    ```
-   https://github.com/alexabaev/orca-claude-accounts.git#v0.18.1
+   https://github.com/alexabaev/orca-claude-accounts.git#v0.18.2
    ```
 
-   The `#v0.18.1` pins the exact release; Orca requires a tag or commit after `#`.
+   The `#v0.18.2` pins the exact release; Orca requires a tag or commit after `#`.
 3. Enable **Claude Accounts** and approve its permission (it only shows notifications).
 
 ### Option B — developer path (easy updates)
 
 ```sh
-git clone --branch v0.18.1 https://github.com/alexabaev/orca-claude-accounts.git
+git clone --branch v0.18.2 https://github.com/alexabaev/orca-claude-accounts.git
 cd orca-claude-accounts
 npm link        # optional: adds the `claude-accounts` command (Node.js 18+)
 ```
@@ -335,7 +335,8 @@ default login* is also written into that host's `~/.claude/settings.json`:
 
 How it works and what it needs:
 
-- Your own `ssh` client on this computer, in batch mode: the host must accept your key or
+- Your own `ssh` client on this computer (on Windows the built-in
+  `C:\Windows\System32\OpenSSH\ssh.exe`; set `CLAUDE_ACCOUNTS_SSH` to use another), in batch mode: the host must accept your key or
   ssh-agent without a password prompt. Check with
   `ssh -o BatchMode=yes <host> true`. A POSIX shell on the host is all it needs there.
 - The token goes over ssh's stdin, never on a command line. The remote file is read,

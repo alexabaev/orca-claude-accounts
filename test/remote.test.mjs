@@ -20,10 +20,12 @@ while [ $# -gt 0 ]; do
     -o) shift 2 ;;
     -T) shift ;;
     -p) echo "$2" > "${remotes}/.last-port"; shift 2 ;;
+    -v) verbose=1; shift ;;
     *) if [ -z "$host" ]; then host="$1"; else cmd="$1"; fi; shift ;;
   esac
 done
 case "$host" in down*) echo "ssh: connect to host $host port 22: Connection refused" >&2; exit 255 ;; esac
+case "$host" in mute*) [ -n "$verbose" ] && echo "debug1: Will attempt key: id_ed25519" >&2 && echo "Load key: no such file" >&2; exit 255 ;; esac
 mkdir -p "${remotes}/$host"
 echo "Welcome to $host"
 HOME="${remotes}/$host" exec sh -c "$cmd"
@@ -55,7 +57,13 @@ test('ports are passed with -p, never inside the host name', async () => {
   assert.deepEqual(parseDestination('me@[fe80::1]:2200'), { dest: 'me@fe80::1', port: 2200 })
   assert.deepEqual(parseDestination('my-alias'), { dest: 'my-alias', port: null })
   assert.throws(() => parseDestination('host:99999'), /not a valid ssh destination/)
+  const { sshBinary, sshEnv } = await import('../lib/remote.mjs')
+  assert.equal(sshBinary({ CLAUDE_ACCOUNTS_SSH: '/x/ssh' }), '/x/ssh')
+  assert.equal(sshBinary({}, 'linux'), 'ssh')
+  assert.ok(sshEnv({}, 'win32').USERPROFILE, 'Windows gets USERPROFILE')
+  assert.ok(sshEnv({}, 'linux').HOME)
   const args = sshArgs('alexa@srvdocker08:22022', 'true')
+  assert.ok(args.includes('LogLevel=ERROR'))
   assert.deepEqual(args.slice(-4), ['-p', '22022', 'alexa@srvdocker08', 'true'])
   assert.deepEqual(sshArgs('srv', 'true').slice(-2), ['srv', 'true'])
 })
@@ -153,4 +161,12 @@ test('a host with a port syncs through -p', async () => {
   assert.equal((await readFile(join(remotes, '.last-port'), 'utf8')).trim(), '22022')
   assert.ok((await store.readRemoteHosts()).some((entry) => entry.host === 'porty@box:22022'))
   await store.removeRemoteHost('porty@box:22022')
+})
+
+test('a silent ssh failure is explained with ssh -v', async () => {
+  const result = await store.addRemoteHost('mute-box')
+  assert.equal(result.ok, false)
+  assert.match(result.error, /exit 255/)
+  assert.match(result.error, /Load key: no such file/)
+  await store.removeRemoteHost('mute-box', { cleanup: false })
 })
