@@ -85,16 +85,16 @@ Choose **one** of the two options.
 2. Choose to install a plugin from **Git** and enter this URL **including the `#` part**:
 
    ```
-   https://github.com/alexabaev/orca-claude-accounts.git#v0.19.1
+   https://github.com/alexabaev/orca-claude-accounts.git#v0.19.2
    ```
 
-   The `#v0.19.1` pins the exact release; Orca requires a tag or commit after `#`.
+   The `#v0.19.2` pins the exact release; Orca requires a tag or commit after `#`.
 3. Enable **Claude Accounts** and approve its permission (it only shows notifications).
 
 ### Option B — developer path (easy updates)
 
 ```sh
-git clone --branch v0.19.1 https://github.com/alexabaev/orca-claude-accounts.git
+git clone --branch v0.19.2 https://github.com/alexabaev/orca-claude-accounts.git
 cd orca-claude-accounts
 npm link        # optional: adds the `claude-accounts` command (Node.js 18+)
 ```
@@ -204,7 +204,7 @@ and a desktop paired to an Orca server shows them too.
 **From a phone, use the Manage page.** It opens in a browser tab via `⌘⇧M` (or *Claude
 Account: Manage Accounts…*). Orca mobile shows your computer's browser tabs, so open that
 worktree's **Claude Accounts** tab on your phone (or type the address printed by
-`claude-accounts ui`), and switch the tab to the mobile view for a phone-sized layout. It
+`claude-accounts url`), and switch the tab to the mobile view for a phone-sized layout. It
 adds, switches, refreshes usage and accepts tokens from there.
 
 <img src="docs/images/manage-mobile.png" alt="Manage accounts on a phone" width="300">

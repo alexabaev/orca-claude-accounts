@@ -39,6 +39,8 @@ const USAGE = `claude-accounts — switch Claude Code between setup-token accoun
 
   claude-accounts                    list accounts (● = in use)
   claude-accounts ui                 open the account manager (Orca tab, else browser)
+  claude-accounts url                print the account manager's address (for any browser
+                                     on this computer; keep it private, it is the key)
   claude-accounts add <label>        add an account; paste its \`claude setup-token\` token
   claude-accounts use <slot|label>   switch
   claude-accounts next               switch to the next account
@@ -153,8 +155,15 @@ async function main([command, arg, ...rest]) {
     case 'ls':
       return printList()
     case 'ui': {
-      const where = await openUrl(await ensureManagerServer())
-      console.log(`Account manager opened in ${where === 'orca' ? 'an Orca tab' : 'your browser'}.`)
+      const url = await ensureManagerServer()
+      const where = await openUrl(url)
+      console.log(`Account manager opened in ${where === 'orca' ? 'an Orca tab' : 'your browser'}: ${url}`)
+      return
+    }
+    case 'url': {
+      // The address stays the same across restarts (same port and secret) unless
+      // the port is taken; treat it like a password.
+      console.log(await ensureManagerServer())
       return
     }
     case 'add': {
