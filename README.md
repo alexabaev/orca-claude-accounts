@@ -85,16 +85,16 @@ Choose **one** of the two options.
 2. Choose to install a plugin from **Git** and enter this URL **including the `#` part**:
 
    ```
-   https://github.com/alexabaev/orca-claude-accounts.git#v0.19.2
+   https://github.com/alexabaev/orca-claude-accounts.git#v0.19.3
    ```
 
-   The `#v0.19.2` pins the exact release; Orca requires a tag or commit after `#`.
+   The `#v0.19.3` pins the exact release; Orca requires a tag or commit after `#`.
 3. Enable **Claude Accounts** and approve its permission (it only shows notifications).
 
 ### Option B — developer path (easy updates)
 
 ```sh
-git clone --branch v0.19.2 https://github.com/alexabaev/orca-claude-accounts.git
+git clone --branch v0.19.3 https://github.com/alexabaev/orca-claude-accounts.git
 cd orca-claude-accounts
 npm link        # optional: adds the `claude-accounts` command (Node.js 18+)
 ```
